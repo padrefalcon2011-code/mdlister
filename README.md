@@ -6,6 +6,8 @@
 
 Один маленький exe · без установки · без сети · светлая и тёмная тема
 
+**[⬇ Скачать последнюю версию](https://gitlab.carm.corp/d.detkin/mdlister/-/releases/permalink/latest)** · [все релизы](https://gitlab.carm.corp/d.detkin/mdlister/-/releases)
+
 </div>
 
 ---
@@ -55,7 +57,7 @@
 
 ## 📦 Установка и ассоциация файлов
 
-Скопируйте `mdlister.exe` куда удобно и откройте им `.md` или `.sql` — программа сама предложит стать приложением по умолчанию для этого типа (про `.md` и `.sql` спрашивает отдельно). Регистрация идёт только в `HKCU`, права администратора не нужны.
+Скачайте `mdlister.exe` со [страницы релизов](https://gitlab.carm.corp/d.detkin/mdlister/-/releases), положите куда удобно и откройте им `.md` или `.sql` — программа сама предложит стать приложением по умолчанию для этого типа (про `.md` и `.sql` спрашивает отдельно). Регистрация идёт только в `HKCU`, права администратора не нужны.
 
 ```powershell
 mdlister.exe --associate    # зарегистрировать и открыть «Приложения по умолчанию»
@@ -82,6 +84,23 @@ cargo test                   # кодировки, пути, реестр
 node tools/sql_test.mjs      # разбор SQL и разметка опасности
 ```
 
+## 🚀 Выпуск новой версии
+
+1. Поднимите `version` в `Cargo.toml`, соберите (`cargo build` обновит `Cargo.lock`), закоммитьте и запушьте в `main`.
+2. Запустите:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release.ps1            # описание — из коммитов с прошлого релиза
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -DryRun    # только проверки и сборка
+```
+
+Скрипт прогоняет тесты, собирает release, ставит тег `vX.Y.Z`, загружает `mdlister.exe` и создаёт релиз в GitLab.
+Нужен личный токен GitLab с правом `api` в переменной окружения пользователя `GITLAB_TOKEN`:
+
+```powershell
+[Environment]::SetEnvironmentVariable('GITLAB_TOKEN', '<токен>', 'User')
+```
+
 ## 🗂 Устройство
 
 | Путь | Что там |
@@ -90,6 +109,7 @@ node tools/sql_test.mjs      # разбор SQL и разметка опасно
 | `src/assoc.rs` | ассоциации `.md` / `.sql` и настройки в реестре |
 | `assets/index.html` | вся страница: стили, режим правки, подсветка T-SQL и анализ опасности |
 | `tools/sql_test.mjs` | тесты анализатора SQL (берёт код прямо из `index.html`) |
+| `tools/release.ps1` | выпуск версии: тесты, сборка, тег, релиз в GitLab |
 | `tools/make_icon.ps1` | генерация `assets/icon.ico` |
 
 Страница работает под строгим CSP: скрипты только свои, сеть закрыта, внешние ссылки открываются в браузере.
