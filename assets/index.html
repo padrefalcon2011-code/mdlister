@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="ru" data-theme="{{THEME}}" data-width="{{WIDTH}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} — mdLister</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4;
+  --code-bg: #f3f4f6; --link: #0969da; --quote: #d0d7de; --accent: #0969da;
+  --sel: #b6d7ff;
+  /* SQL как в SSMS; --dim — «фон» в режиме опасности */
+  --sql-kw: #0000ff; --sql-fn: #c000c0; --sql-op: #808080; --sql-sq: #d00000; --sql-cm: #008000; --sql-sys: #800000;
+  --dim: #b3b8bf; --ok: #1a7f37;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #18181b; --fg: #e4e4e7; --muted: #9a9aa5; --line: #34343c;
+    --code-bg: #26262c; --link: #6cb6ff; --quote: #4a4a55; --accent: #6cb6ff;
+    --sel: #264f78;
+    --sql-kw: #569cd6; --sql-fn: #d16fce; --sql-op: #9b9b9b; --sql-sq: #d69d85; --sql-cm: #57a64a; --sql-sys: #e07a7a;
+    --dim: #55555e; --ok: #3fb950;
+  }
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #18181b; --fg: #e4e4e7; --muted: #9a9aa5; --line: #34343c;
+  --code-bg: #26262c; --link: #6cb6ff; --quote: #4a4a55; --accent: #6cb6ff;
+  --sel: #264f78;
+  --sql-kw: #569cd6; --sql-fn: #d16fce; --sql-op: #9b9b9b; --sql-sq: #d69d85; --sql-cm: #57a64a; --sql-sys: #e07a7a;
+  --dim: #55555e; --ok: #3fb950;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body {
+  font: 16px/1.7 "Segoe UI", system-ui, -apple-system, "Segoe UI Emoji", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--sel); }
+
+#view { max-width: 820px; margin: 0 auto; padding: 36px 28px 96px; overflow-wrap: anywhere; }
+/* ширина колонки текста: узко / широко / во всю ширину окна (кнопка в углу) */
+:root[data-width="wide"] #view { max-width: 1200px; }
+:root[data-width="full"] #view { max-width: none; padding-left: 48px; padding-right: 48px; }
+:root[data-width="wide"] #ed { max-width: 1240px; }
+:root[data-width="full"] #ed { max-width: none; padding-left: 48px; padding-right: 48px; }
+#view > :first-child { margin-top: 0; }
+#view h1, #view h2, #view h3, #view h4, #view h5, #view h6 {
+  line-height: 1.25; margin: 1.8em 0 .6em; font-weight: 650;
+}
+#view h1 { font-size: 2em;   padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+#view h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+#view h3 { font-size: 1.25em; }
+#view h4 { font-size: 1.05em; }
+#view h5, #view h6 { font-size: .95em; color: var(--muted); }
+#view p, #view ul, #view ol, #view blockquote, #view table, #view pre, #view details { margin: 0 0 1em; }
+#view a { color: var(--link); text-decoration: none; }
+#view a:hover { text-decoration: underline; }
+#view ul, #view ol { padding-left: 1.7em; }
+#view li + li { margin-top: .25em; }
+#view li > ul, #view li > ol { margin: .25em 0 0; }
+#view li.task-list-item, #view ul:has(> li > input[type=checkbox]) { list-style: none; }
+#view ul:has(> li > input[type=checkbox]) { padding-left: .4em; }
+#view input[type=checkbox] { margin: 0 .5em 0 0; vertical-align: middle; accent-color: var(--accent); }
+#view blockquote {
+  padding: .1em 1em; color: var(--muted); border-left: 4px solid var(--quote);
+}
+#view blockquote > :last-child { margin-bottom: 0; }
+#view hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+#view img, #view video { max-width: 100%; height: auto; }
+#view code, #view pre {
+  font: 14px/1.55 "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+#view code { background: var(--code-bg); padding: .15em .4em; border-radius: 5px; }
+#view pre {
+  background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+}
+#view pre code { background: none; padding: 0; border-radius: 0; }
+.codewrap { position: relative; margin: 0 0 1em; }
+.codewrap > pre { margin: 0; }
+.cb {
+  position: absolute; top: 8px; right: 10px; opacity: 0; transition: opacity .12s;
+  font: 12px "Segoe UI", system-ui, sans-serif; color: var(--muted); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; cursor: pointer;
+}
+.codewrap:hover .cb, .cb:focus-visible, .cb.done { opacity: 1; }
+.cb:hover { color: var(--fg); border-color: var(--muted); }
+.cb.done { color: var(--accent); border-color: var(--accent); }
+/* diff: строки подсвечены, маркер +/− не выделяется и не копируется */
+#view pre code.language-diff .dl { display: block; margin: 0 -16px; padding: 0 16px; min-width: fit-content; }
+#view pre code.language-diff .dl::before { content: attr(data-m); display: inline-block; width: 1.4em; opacity: .7; user-select: none; }
+#view pre code.language-diff .dl.add { background: rgba(46, 160, 67, .18); }
+#view pre code.language-diff .dl.del { background: rgba(248, 81, 73, .18); }
+#view pre code.language-diff .dl.add::before { color: #2ea043; }
+#view pre code.language-diff .dl.del::before { color: #f85149; }
+/* SQL: подсветка как в SSMS */
+.sqlc .q-kw { color: var(--sql-kw); } .sqlc .q-fn { color: var(--sql-fn); } .sqlc .q-op { color: var(--sql-op); }
+.sqlc .q-sq { color: var(--sql-sq); } .sqlc .q-cm { color: var(--sql-cm); } .sqlc .q-sys { color: var(--sql-sys); }
+#view pre code.sqlc .ln { display: block; margin: 0 -16px; padding: 0 16px; min-width: fit-content; }
+/* файл .sql целиком: без плашки, с номерами строк (номер не выделяется и не копируется) */
+#view:has(pre.sqlfile) { padding-top: 56px; }  /* панель кнопок не закрывает первые строки */
+#view pre.sqlfile { background: none; padding: 0; border-radius: 0; overflow-x: auto; }
+#view pre.sqlfile code.sqlc .ln { margin: 0; padding: 0 16px 0 0; }
+#view pre.sqlfile .ln::before {
+  content: attr(data-n); display: inline-block; width: 3.6em; padding-right: 1.2em; text-align: right;
+  color: var(--dim); user-select: none;
+}
+/* режим опасности: весь код тусклый, ярко — только операторы, меняющие базу */
+.dzl { display: none; }
+.dmode .sqlc { color: var(--dim); }
+.dmode .sqlc :is(.q-kw, .q-fn, .q-op, .q-sq, .q-cm, .q-sys):not(.h):not(.hw) { color: var(--dim); }
+.dmode .sqlc .h:not([class*="q-"]) { color: var(--fg); }
+.dmode .sqlc .hw { color: var(--muted); }
+.dmode .sqlc .ln.dz-red    { background: rgba(229, 72, 77, .14);  box-shadow: inset 4px 0 #e5484d; }
+.dmode .sqlc .ln.dz-orange { background: rgba(247, 107, 21, .13); box-shadow: inset 4px 0 #f76b15; }
+.dmode .sqlc .ln.dz-yellow { background: rgba(214, 164, 0, .13);  box-shadow: inset 4px 0 #d6a400; }
+.dmode .sqlc .ln.dz-weak   { box-shadow: inset 2px 0 rgba(46, 160, 67, .55); }
+.dmode .sqlc .tg { font-weight: 700; color: #fff; border-radius: 3px; padding: 0 3px; margin: 0 -3px; }
+.dmode .sqlc .tg-red { background: #e5484d; } .dmode .sqlc .tg-orange { background: #f76b15; }
+.dmode .sqlc .tg-yellow { background: #b88c00; } .dmode .sqlc .tg-weak { background: none; color: var(--muted); }
+.dmode .dzl { display: inline; }
+.dmode .dzl::before {
+  content: attr(data-lbl); margin-left: 2em; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  font: 600 11px/1 "Segoe UI", system-ui, sans-serif; color: #fff; vertical-align: 1px; user-select: none;
+}
+.dzl-red::before { background: #e5484d; } .dzl-orange::before { background: #f76b15; } .dzl-yellow::before { background: #b88c00; }
+/* временные таблицы: не опасно, но место должно быть видно — зелёная плашка */
+.dmode .dzl-weak::before { background: rgba(46, 160, 67, .16); color: var(--ok); border: 1px solid rgba(46, 160, 67, .55); }
+@keyframes dzflash { from { outline: 2px solid var(--accent); } to { outline: 2px solid transparent; } }
+.sqlc .ln.flash { animation: dzflash 1.4s ease-out; }
+#marks { position: fixed; top: 0; bottom: 0; right: 0; width: 9px; z-index: 9; pointer-events: none; }
+#marks .mk { position: absolute; left: 0; right: 0; min-height: 4px; border-radius: 2px; pointer-events: auto; cursor: pointer; }
+#marks .mk-red { background: #e5484d; } #marks .mk-orange { background: #f76b15; } #marks .mk-yellow { background: #d6a400; }
+#marks .mk-weak { background: #2ea043; opacity: .6; left: 4px; }
+#view table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+#view th, #view td { border: 1px solid var(--line); padding: 6px 13px; }
+#view th { background: var(--code-bg); font-weight: 600; }
+#view tr:nth-child(even) td { background: color-mix(in srgb, var(--code-bg) 45%, transparent); }
+#view details { border: 1px solid var(--line); border-radius: 8px; padding: .5em 1em; }
+#view summary { cursor: pointer; font-weight: 600; }
+#view kbd {
+  font: 12px "Cascadia Mono", Consolas, monospace; border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: 5px; padding: .1em .45em; background: var(--code-bg);
+}
+#view .footnotes { font-size: .9em; color: var(--muted); border-top: 1px solid var(--line); margin-top: 2em; }
+
+#ed {
+  display: block; width: 100%; max-width: 900px; height: 100vh; margin: 0 auto; padding: 28px 28px 60px;
+  border: 0; outline: 0; resize: none; background: var(--bg); color: var(--fg);
+  font: 15px/1.6 "Cascadia Mono", Consolas, "Courier New", monospace;
+  tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#bar {
+  position: fixed; top: 12px; right: 16px; z-index: 10; pointer-events: none;
+  display: flex; gap: 8px; align-items: center;
+}
+#hint, #theme, #width, #danger, #dzsum {
+  font: 12px/1 "Segoe UI", system-ui, sans-serif; color: var(--muted);
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 999px;
+  padding: 7px 12px; opacity: .85; white-space: nowrap;
+}
+#theme, #width, #danger, #dzsum { pointer-events: auto; cursor: pointer; }
+#theme:hover, #width:hover, #danger:hover, #dzsum:hover { opacity: 1; color: var(--fg); border-color: var(--muted); }
+#dzsum { font-weight: 600; opacity: 1; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+#bar { left: 16px; justify-content: flex-end; }
+#bar > :not(#dzsum) { flex-shrink: 0; }
+#dzsum.red, #dzsum.orange, #dzsum.yellow { color: #fff; }
+#dzsum.red { background: #e5484d; border-color: #e5484d; }
+#dzsum.orange { background: #f76b15; border-color: #f76b15; }
+#dzsum.yellow { background: #b88c00; border-color: #b88c00; }
+#dzsum.red:hover, #dzsum.orange:hover, #dzsum.yellow:hover { color: #fff; filter: brightness(1.1); }
+#danger[hidden], #dzsum[hidden], #marks[hidden] { display: none; }
+#hint b { color: var(--fg); font-weight: 600; }
+#hint.edit { border-color: var(--accent); color: var(--fg); }
+#hint.edit .mode { color: var(--accent); font-weight: 700; }
+#ed[hidden], #view[hidden] { display: none; }
+body.editing { overflow: hidden; }
+</style>
+</head>
+<body data-name="{{NAME}}" data-ro="{{RO}}" data-kind="{{KIND}}">
+<main id="view">{{BODY}}</main>
+<textarea id="ed" hidden spellcheck="false" autocomplete="off">
+{{RAW}}</textarea>
+<div id="bar"><button id="dzsum" type="button" hidden></button><button id="danger" type="button" hidden></button><div id="hint"></div><button id="width" type="button"></button><button id="theme" type="button"></button></div>
+<div id="marks" hidden></div>
+<script nonce="{{NONCE}}">
+(() => {
+  const view = document.getElementById('view');
+  const ed = document.getElementById('ed');
+  const name = document.body.dataset.name;
+  const ro = document.body.dataset.ro === '1';
+  const kind = document.body.dataset.kind;   // 'md' или 'sql'
+  const post = (s) => window.ipc.postMessage(s);
+
+  // ==== SQL: begin — подсветка T-SQL и разметка опасных мест (проверка: node tools/sql_test.mjs) ====
+  const wordSet = (s) => new Set(s.split(' '));
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const SQL_KW = wordSet('add alter as asc authorization backup begin break browse bulk by cascade case catch check checkpoint close clustered collate column commit committed compute constraint contains continue create current cursor database dbcc deallocate declare default delete deleted deny desc disable disk distinct double drop dump else enable end errlvl escape except exec execute exit external fetch file fillfactor first for force foreign forward_only from function global go goto grant group having holdlock identity identity_insert if include index insert inserted intersect into isolation key kill last level load local matched max merge next nocheck nocount nolock nonclustered of off offset on only open option order output over partition percent pivot plan precision primary print prior proc procedure raiserror range read readpast readuncommitted recompile reconfigure references repeatable restore return returns revert revoke rollback rowcount rowlock rows save schema select serializable set snapshot source statistics table tablock tablockx target then throw to top tran transaction trigger truncate try uncommitted union unique unpivot update updlock use using values varying view waitfor when where while with xact_abort ansi_nulls ansi_warnings quoted_identifier bigint binary bit char cursor date datetime datetime2 datetimeoffset decimal float geography geometry hierarchyid image int money nchar ntext numeric nvarchar real rowversion smalldatetime smallint smallmoney sql_variant sysname text time timestamp tinyint uniqueidentifier varbinary varchar xml');
+  const SQL_OPW = wordSet('all and any apply between cross exists full in inner is join left like not null or outer right some');
+  const SQL_FN = wordSet('abs ascii avg cast ceiling char charindex checksum choose coalesce concat concat_ws convert count count_big cume_dist datalength dateadd datediff datediff_big datefromparts datename datepart datetime2fromparts datetimefromparts day db_id db_name dense_rank eomonth error_line error_message error_number error_procedure error_severity error_state exp first_value floor format getdate getutcdate grouping hashbytes host_name iif isdate isjson isnull isnumeric json_modify json_query json_value lag last_value lead left len log log10 lower ltrim max min month nchar newid ntile nullif object_id object_name object_schema_name openjson openquery openrowset parsename patindex percent_rank power quotename rand rank replace replicate reverse right round row_number rtrim schema_name scope_identity sign space sqrt square stdev str string_agg string_escape string_split stuff substring sum suser_sname sysdatetime sysdatetimeoffset translate trim try_cast try_convert try_parse type_name unicode upper user_name var xact_state year');
+  const SQL_FN0 = wordSet('current_timestamp current_user session_user system_user user'); // функции без скобок
+  const SQL_SYSDB = wordSet('sys information_schema msdb master tempdb');                  // системные, если дальше «.»
+  const SQL_RE = /(--[^\n]*)|(\/\*)|([Nn]?')|(\[(?:[^\]\n]|\]\])*\]?)|("(?:[^"\n]|"")*"?)|(@@[\p{L}\p{N}_]+)|(@[\p{L}\p{N}_$#@]*)|(#[\p{L}\p{N}_$#@]*)|(\d[\p{L}\p{N}_.]*)|([\p{L}_][\p{L}\p{N}_$#@]*)|(\s+)|([\s\S])/uy;
+  const SQL_T = [null, 'cm', 'bc', 'sq', 'name', 'name', 'sys', 'var', 'tmp', 'num', 'word', 'ws', 'sym'];
+
+  // Текст -> токены {t: тип, s: начало, e: конец, v: текст, w: слово в нижнем регистре / имя без скобок}
+  function sqlTokens(text) {
+    const out = [], n = text.length;
+    let i = 0;
+    while (i < n) {
+      SQL_RE.lastIndex = i;
+      const m = SQL_RE.exec(text);
+      let g = 1;
+      while (m[g] === undefined) g++;
+      let t = SQL_T[g], e = i + m[0].length;
+      if (t === 'bc') {            // /* */ в T-SQL бывают вложенными
+        t = 'cm';
+        let d = 1;
+        while (e < n && d > 0) {
+          const j = text.indexOf('*/', e), k = text.indexOf('/*', e);
+          if (j < 0) { e = n; break; }
+          if (k >= 0 && k < j) { d++; e = k + 2; } else { d--; e = j + 2; }
+        }
+      } else if (t === 'sq') {     // '…' с '' внутри, бывает через несколько строк
+        for (;;) {
+          const j = text.indexOf("'", e);
+          if (j < 0) { e = n; break; }
+          if (text[j + 1] === "'") { e = j + 2; continue; }
+          e = j + 1;
+          break;
+        }
+      }
+      const v = text.slice(i, e);
+      let w = '';
+      if (t === 'name') {
+        const closed = v.length > 1 && (v.endsWith(']') || v.endsWith('"'));
+        w = (closed ? v.slice(1, -1) : v.slice(1)).replace(/\]\]|""/g, (q) => q[0]).toLowerCase();
+      } else if (t !== 'ws' && t !== 'cm' && t !== 'sq') w = v.toLowerCase();
+      out.push({ t, s: i, e, v, w });
+      i = e;
+    }
+    return out;
+  }
+
+  // Цвета как в SSMS: kw, fn, op, sq (строки), cm (комментарии), sys
+  function sqlColors(toks) {
+    const cls = new Array(toks.length).fill('');
+    const nextV = (k) => { for (k++; k < toks.length; k++) if (toks[k].t !== 'ws') return toks[k].v; return ''; };
+    let dot = false, sysNext = false;
+    for (let k = 0; k < toks.length; k++) {
+      const x = toks[k];
+      if (x.t === 'ws') continue;
+      let c = '';
+      if (x.t === 'cm' || x.t === 'sq' || x.t === 'sys') c = x.t;
+      else if (x.t === 'word') {
+        const w = x.w;
+        if (/^(sp|xp)_/.test(w) || (dot && sysNext)) c = 'sys';
+        else if (!dot && SQL_SYSDB.has(w) && nextV(k) === '.') { c = 'sys'; sysNext = w === 'sys' || w === 'information_schema'; }
+        else if (!dot) c = SQL_FN0.has(w) || (SQL_FN.has(w) && nextV(k) === '(') ? 'fn' : SQL_OPW.has(w) ? 'op' : SQL_KW.has(w) ? 'kw' : '';
+        if (dot) sysNext = false;
+      } else if (x.t === 'sym' && /[=<>!+\-*\/%,()&|^~;]/.test(x.v)) c = 'op';
+      cls[k] = c;
+      dot = x.v === '.';
+    }
+    return cls;
+  }
+
+  // Ключевые слова, с которых начинается оператор T-SQL
+  const SQL_STMT = wordSet('select insert update delete merge create alter drop truncate exec execute declare set if else while begin end return with go print raiserror throw grant revoke deny use backup restore dbcc kill shutdown bulk open close fetch deallocate commit rollback save waitfor break continue goto enable disable revert reconfigure checkpoint');
+  const SQL_DML = wordSet('select insert update delete merge');
+  const SQL_BODY = wordSet('procedure proc function trigger view');    // у них после AS идёт тело — его разбираем отдельно
+  const SQL_RISKY = wordSet('sp_rename sp_configure sp_msforeachtable sp_msforeachdb sp_addrolemember sp_droprolemember sp_addsrvrolemember sp_dropsrvrolemember sp_adduser sp_dropuser sp_addlogin sp_droplogin sp_changedbowner sp_attach_db sp_detach_db');
+  const SQL_RANK = { red: 4, orange: 3, yellow: 2, weak: 1, '': 0 };
+
+  // Токены -> опасные операторы [{level: red|orange|yellow|weak, verb, label, s, e (весь оператор), ts, te (главное слово)}]
+  function sqlAnalyze(toks) {
+    const S = toks.filter((x) => x.t !== 'ws' && x.t !== 'cm');
+    const N = S.length;
+    const key = (k) => (k >= 0 && k < N && (S[k].t === 'word' || S[k].t === 'sym') ? S[k].w : '');
+    const depth = new Array(N);    // глубина скобок; у самих скобок — внешняя
+    for (let k = 0, d = 0; k < N; k++) {
+      if (key(k) === ')') d = Math.max(0, d - 1);
+      depth[k] = d;
+      if (key(k) === '(') d++;
+    }
+    const isName = (k) => k < N && (S[k].t === 'name' || (S[k].t === 'word' && !SQL_KW.has(S[k].w)));
+    const isCte = (k) => isName(k + 1) && (key(k + 2) === 'as' || key(k + 2) === '(');
+
+    // --- разбивка на операторы
+    const stmts = [];
+    let cur = null, caseD = 0;
+    const close = () => { if (cur) stmts.push(cur); cur = null; caseD = 0; };
+    const open = (k, verb) => {
+      cur = { verb, start: k, end: k, trig: k, got: false, header: false };
+      caseD = 0;
+      if (verb === 'create' || verb === 'alter') {
+        const j = key(k + 1) === 'or' ? k + 3 : k + 1;     // CREATE OR ALTER
+        cur.header = SQL_BODY.has(key(j));
+      }
+    };
+    // слово-оператор на самом деле часть текущего (UPDATE … SET, INSERT … SELECT, ON DELETE CASCADE…)?
+    const owned = (k, w) => {
+      const prev = key(k - 1), next = key(k + 1);
+      if (prev === 'with') return true;                                     // WITH EXECUTE AS, WITH ROLLBACK…
+      if (w === 'with') return !isCte(k);                                   // подсказки WITH (NOLOCK) и опции
+      if (S[k - 1] && S[k - 1].t === 'sym' && prev !== ')' && prev !== ';') return true;  // после запятой и знаков оператор не начинается
+      if (['set', 'select', 'distinct', 'by'].includes(prev)) return true;  // имя колонки: SET open = 1, SELECT close
+      if (w === 'update' && next === '(') return true;                      // IF UPDATE(col) в триггере
+      if (w === 'merge' && (next === 'join' || ['inner', 'left', 'right', 'full', 'outer', 'cross'].includes(prev))) return true;
+      if (w === 'fetch' && (prev === 'rows' || prev === 'row')) return true; // OFFSET … FETCH NEXT
+      if ((w === 'select' || w === 'update') && prev === 'for') return true; // курсор
+      if (w === 'select' && ['union', 'all', 'except', 'intersect'].includes(prev)) return true;
+      if ((w === 'insert' || w === 'update' || w === 'delete') && ['on', 'for', 'after', 'of'].includes(prev)) return true;
+      if (w === 'set' && (prev === 'delete' || prev === 'update')) return true; // ON DELETE SET NULL
+      if (w === 'alter' && prev === 'or') return true;
+      if (!cur) return false;
+      const v = cur.verb;
+      if (cur.header) return true;                                          // заголовок процедуры — до AS
+      if (prev === 'as') return true;                                       // псевдоним: AS [close]
+      if (v === 'with' && SQL_DML.has(w)) { cur.verb = w; cur.trig = k; return true; }   // CTE и сам оператор
+      if (v === 'update' && w === 'set' && !cur.got) return (cur.got = true);
+      if (v === 'insert' && (w === 'select' || w === 'exec' || w === 'execute') && !cur.got) return (cur.got = true);
+      if (v === 'bulk' && w === 'insert') return true;
+      if (v === 'merge' && ['update', 'insert', 'delete', 'set'].includes(w)) return true;
+      if (v === 'alter' && ['alter', 'drop', 'add', 'set'].includes(w)) return true;
+      if ((v === 'drop' || v === 'alter' || v === 'create') && w === 'if' && next === 'exists') return true;
+      if ((v === 'grant' || v === 'revoke' || v === 'deny') && ['grant', 'revoke', 'deny', ','].includes(prev)) return true;
+      return false;
+    };
+    for (let k = 0; k < N; k++) {
+      const w = key(k), top = depth[k] === 0;
+      if (top && w === ';') { if (cur) { cur.end = k; close(); } continue; }
+      if (top && S[k].t === 'word' && key(k - 1) !== '.') {
+        if (w === 'go') { close(); continue; }
+        if (w === 'case') caseD++;
+        else if (w === 'end' && caseD > 0) { caseD--; if (cur) cur.end = k; continue; }
+        if (cur && cur.header && w === 'as' && !['exec', 'execute'].includes(key(k - 1))) { cur.end = k; close(); continue; }
+        if (cur && cur.verb === 'insert' && (w === 'values' || w === 'default')) cur.got = true;
+        if (caseD === 0 && SQL_STMT.has(w) && !owned(k, w)) { close(); open(k, w); continue; }
+      }
+      if (!cur) open(k, '');
+      cur.end = k;
+    }
+    close();
+
+    // --- что именно делает оператор
+    const partOk = (k) => k < N && ['word', 'name', 'tmp', 'var'].includes(S[k].t);
+    const nameAt = (k) => {          // dbo.T, [db].[dbo].[T], tempdb..#t, @t
+      if (!partOk(k)) return null;
+      let j = k, text = S[k].v, last = S[k].w;
+      for (;;) {
+        let sep;
+        if (key(j + 1) === '.' && key(j + 2) === '.' && partOk(j + 3)) { sep = '..'; j += 3; }
+        else if (key(j + 1) === '.' && partOk(j + 2)) { sep = '.'; j += 2; }
+        else break;
+        text += sep + S[j].v;
+        last = S[j].w;
+      }
+      return { text, last, end: j, temp: last[0] === '#' || last[0] === '@' };
+    };
+    const skipTop = (j) => {         // TOP (n) [PERCENT]
+      if (key(j) !== 'top') return j;
+      j++;
+      if (key(j) === '(') { for (let dd = 0; j < N; j++) { if (key(j) === '(') dd++; else if (key(j) === ')' && --dd === 0) { j++; break; } } }
+      else j++;
+      return key(j) === 'percent' ? j + 1 : j;
+    };
+
+    const blocks = [];
+    for (const st of stmts) {
+      const base = depth[st.start];
+      const topIdx = [];
+      for (let k = st.start; k <= st.end; k++) if (depth[k] === base) topIdx.push(k);
+      const at = (w) => topIdx.find((k) => key(k) === w);
+      const has = (w) => at(w) !== undefined;
+      // псевдоним цели: UPDATE t … FROM dbo.Real t
+      const resolve = (nm) => {
+        if (!nm || nm.temp || nm.text.includes('.')) return nm;
+        for (const k of topIdx) {
+          if (key(k) !== 'from' && key(k) !== 'join') continue;
+          const n2 = nameAt(k + 1);
+          if (!n2) continue;
+          let j = n2.end + 1;
+          if (key(j) === 'as') j++;
+          if (n2.last === nm.last || (j <= st.end && (S[j].t === 'word' || S[j].t === 'name') && S[j].w === nm.last)) return n2;
+        }
+        return nm;
+      };
+      const mk = (level, verb, tgt, note, tk = st.trig) => blocks.push({
+        level, verb, label: verb + (tgt ? ' · ' + tgt : '') + (note ? ' · ' + note : ''),
+        s: S[st.start].s, e: S[st.end].e, ts: S[tk].s, te: S[tk].e,
+      });
+      const noWhere = () => (has('where') ? '' : has('join') ? 'без WHERE (ограничено JOIN)' : 'без WHERE — все строки!');
+      const k0 = st.trig, v = st.verb;
+      if (v === 'delete') {
+        let j = skipTop(k0 + 1);
+        if (key(j) === 'from') j++;
+        const n = resolve(nameAt(j));
+        if (n && n.temp) mk('weak', 'DELETE', n.text);
+        else mk('red', 'DELETE', n && n.text, noWhere());
+      } else if (v === 'update') {
+        if (key(k0 + 1) === 'statistics') continue;
+        const n = resolve(nameAt(skipTop(k0 + 1)));
+        if (n && n.temp) mk('weak', 'UPDATE', n.text);
+        else mk(!has('where') && !has('join') ? 'red' : 'orange', 'UPDATE', n && n.text, noWhere());
+      } else if (v === 'insert' || v === 'merge') {
+        let j = skipTop(k0 + 1);
+        if (key(j) === 'into') j++;
+        const n = nameAt(j), V = v.toUpperCase();
+        if (n && n.temp) mk('weak', V, n.text);
+        else if (v === 'merge' && has('delete')) mk('red', V, n && n.text, 'с удалением');
+        else mk('orange', V, n && n.text);
+      } else if (v === 'bulk') {
+        if (key(k0 + 1) !== 'insert') continue;
+        const n = nameAt(k0 + 2);
+        mk(n && n.temp ? 'weak' : 'orange', 'BULK INSERT', n && n.text);
+      } else if (v === 'select') {
+        const ki = at('into');
+        if (ki === undefined) continue;
+        const n = nameAt(ki + 1);
+        mk(n && n.temp ? 'weak' : 'orange', 'SELECT INTO', n && n.text, n && !n.temp ? 'создаёт таблицу' : '', ki);
+      } else if (v === 'truncate') {
+        const n = nameAt(key(k0 + 1) === 'table' ? k0 + 2 : k0 + 1);
+        mk(n && n.temp ? 'weak' : 'red', 'TRUNCATE', n && n.text);
+      } else if (v === 'drop') {
+        const obj = key(k0 + 1);
+        let j = k0 + 2;
+        if (key(j) === 'if' && key(j + 1) === 'exists') j += 2;
+        const names = [];
+        for (let n = nameAt(j); n; n = key(n.end + 1) === ',' ? nameAt(n.end + 2) : null) names.push(n);
+        const temp = names.length > 0 && names.every((n) => n.temp);
+        mk(temp ? 'weak' : 'red', 'DROP ' + obj.toUpperCase(), names.map((n) => n.text).join(', '));
+      } else if (v === 'create' || v === 'alter') {
+        let j = k0 + 1;
+        if (key(j) === 'or') j += 2;
+        while (['unique', 'clustered', 'nonclustered', 'columnstore'].includes(key(j))) j++;
+        const obj = key(j), n = nameAt(j + 1), V = v.toUpperCase() + ' ' + obj.toUpperCase();
+        let temp = !!(n && n.temp);
+        if (obj === 'index' || obj === 'statistics') { const ko = at('on'); const on = ko !== undefined && nameAt(ko + 1); temp = !!(on && on.temp); }
+        const kd = v === 'alter' && obj === 'table' ? at('drop') : undefined;
+        if (kd !== undefined && !temp) mk('red', V, n && n.text, 'DROP ' + key(kd + 1).toUpperCase(), kd);
+        else mk(temp ? 'weak' : 'yellow', V, n && n.text);
+      } else if (v === 'grant' || v === 'revoke' || v === 'deny') {
+        mk('yellow', v.toUpperCase(), '', 'права доступа');
+      } else if (v === 'exec' || v === 'execute') {
+        let j = k0 + 1;
+        if (key(j) === 'as') continue;                                    // EXECUTE AS USER
+        if (key(j) === '(') { mk('yellow', 'EXEC', '', 'динамический SQL'); continue; }
+        if (S[j] && S[j].t === 'var') {
+          if (key(j + 1) !== '=') { mk('yellow', 'EXEC', S[j].v, 'имя процедуры в переменной'); continue; }
+          j += 2;                                                         // EXEC @rc = proc
+        }
+        const n = nameAt(j);
+        if (!n) continue;
+        if (n.last === 'sp_executesql') mk('yellow', 'EXEC', n.text, 'динамический SQL');
+        else if (n.last === 'xp_cmdshell') mk('yellow', 'EXEC', n.text, 'команда ОС');
+        else if (SQL_RISKY.has(n.last)) mk('yellow', 'EXEC', n.text);
+      } else if (v === 'backup' || v === 'restore' || v === 'dbcc') {
+        const obj = key(k0 + 1), n = v === 'dbcc' ? null : nameAt(k0 + 2);
+        mk('yellow', v.toUpperCase() + (obj ? ' ' + obj.toUpperCase() : ''), n && n.text);
+      } else if (v === 'kill' || v === 'shutdown') {
+        mk('yellow', v.toUpperCase());
+      } else if ((v === 'enable' || v === 'disable') && key(k0 + 1) === 'trigger') {
+        const n = nameAt(k0 + 2);
+        mk('yellow', v.toUpperCase() + ' TRIGGER', n && n.text);
+      }
+    }
+    return blocks;
+  }
+
+  // Текст -> {html: строки <span class="ln">, blocks}; у блоков .line / .lastLine — номера строк (с 0)
+  function sqlRender(text) {
+    if (text.endsWith('\n')) text = text.slice(0, -1);
+    const toks = sqlTokens(text), cls = sqlColors(toks), blocks = sqlAnalyze(toks);
+    const lines = [''], lv = [''];
+    let bi = 0;
+    for (let k = 0; k < toks.length; k++) {
+      const x = toks[k];
+      while (bi < blocks.length && blocks[bi].e <= x.s) bi++;
+      const b = bi < blocks.length && blocks[bi].s <= x.s ? blocks[bi] : null;
+      if (b && b.s === x.s) b.line = lines.length - 1;
+      let c = cls[k] ? 'q-' + cls[k] : '';
+      if (b && x.t !== 'ws' && x.t !== 'cm') {
+        c += (c ? ' ' : '') + (b.level === 'weak' ? 'hw' : 'h');
+        if (x.s === b.ts) c += ' tg tg-' + b.level;
+      }
+      x.v.split('\n').forEach((p, i) => {
+        if (i > 0) { lines.push(''); lv.push(''); }
+        const L = lines.length - 1;
+        if (b && SQL_RANK[b.level] > SQL_RANK[lv[L]]) lv[L] = b.level;
+        if (p) lines[L] += c ? `<span class="${c}">${esc(p)}</span>` : esc(p);
+      });
+      if (b) b.lastLine = lines.length - 1;
+    }
+    const first = new Set();
+    for (const b of blocks) {
+      lines[b.line] += `<span class="dzl dzl-${b.level}" data-lbl="${esc(b.label)}"></span>`;
+      if (b.level !== 'weak') first.add(b.line);
+    }
+    const html = lines.map((h, i) =>
+      `<span class="ln${lv[i] ? ' dz dz-' + lv[i] : ''}${first.has(i) ? ' dzs' : ''}" data-n="${i + 1}">${h}\n</span>`).join('');
+    return { html, blocks };
+  }
+  // ==== SQL: end ====
+
+
+  let editing = false;
+  let saved = ed.value;       // текст, который сейчас лежит на диске
+  let rendered = ed.value;    // текст, из которого построен текущий просмотр
+  let pendingSave = null;
+  let pendingRatio = null;
+
+  const scroller = () => (editing ? ed : document.scrollingElement);
+  const getRatio = () => {
+    const s = scroller();
+    const max = s.scrollHeight - s.clientHeight;
+    return max > 0 ? s.scrollTop / max : 0;
+  };
+  const setRatio = (r) => {
+    const s = scroller();
+    s.scrollTop = r * Math.max(0, s.scrollHeight - s.clientHeight);
+  };
+  const updateTitle = () => {
+    document.title = (ed.value !== saved ? '● ' : '') + name + ' — mdLister';
+  };
+
+  const hint = document.getElementById('hint');
+  function updateHint() {
+    hint.classList.toggle('edit', editing);
+    if (ro) hint.innerHTML = 'Только чтение (кодировка Windows-1251)';
+    else if (editing) hint.innerHTML = '<span class="mode">✎ Правка</span> · <b>Ctrl+S</b> сохранить · <b>Esc</b> просмотр';
+    else hint.innerHTML = 'Для правки нажмите <b>Ctrl+E</b>';
+  }
+
+  function enterEdit() {
+    if (ro) return;
+    const r = getRatio();
+    editing = true;
+    document.body.classList.add('editing');
+    view.hidden = true;
+    ed.hidden = false;
+    ed.focus();
+    setRatio(r);
+    updateHint();
+    placeMarks();
+  }
+
+  function leaveEdit() {
+    const r = getRatio();
+    editing = false;
+    document.body.classList.remove('editing');
+    ed.hidden = true;
+    view.hidden = false;
+    updateHint();
+    if (ed.value !== rendered) {
+      pendingRatio = r;
+      rendered = ed.value;
+      // .sql разбирает сама страница; Markdown — Rust (comrak)
+      if (kind === 'sql') window.setView(`<pre class="sqlfile"><code class="language-sql">${esc(ed.value)}</code></pre>`);
+      else post('render\n' + ed.value);
+    } else {
+      setRatio(r);
+      placeMarks();
+    }
+  }
+
+  function save() {
+    if (ro || pendingSave !== null) return;
+    pendingSave = ed.value;
+    post('save\n' + ed.value);
+  }
+
+  // Кнопка «Копировать» у блоков кода
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) {}
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
+  // ```diff: каждая строка — блок с фоном, первый символ +/-/пробел уходит в псевдоэлемент
+  // (виден, но не попадает ни в выделение, ни в буфер обмена)
+  function diffify(code) {
+    if (code.dataset.diff) return;
+    code.dataset.diff = '1';
+    const lines = code.textContent.replace(/\n$/, '').split('\n');
+    code.textContent = '';
+    for (const l of lines) {
+      const d = document.createElement('span');
+      const m = l[0];
+      d.className = 'dl' + (m === '+' ? ' add' : m === '-' ? ' del' : '');
+      d.dataset.m = m === '+' || m === '-' ? m : ' ';
+      d.textContent = (m === '+' || m === '-' || m === ' ' ? l.slice(1) : l) + '\n';
+      code.appendChild(d);
+    }
+  }
+  // ```sql и файл .sql: подсветка и опасные операторы
+  let dz = kind === 'sql';     // режим опасности: для .sql включён сразу, для Markdown — по Ctrl+D
+  let dzBlocks = [];
+  function sqlify(code) {
+    if (!code.dataset.sql) {
+      code.dataset.sql = '1';
+      const r = sqlRender(code.textContent);
+      code.classList.add('sqlc');
+      code.innerHTML = r.html;
+      const L = code.children;
+      code._dz = r.blocks.map((b) => ({ ...b, code, el: L[b.line], elEnd: L[b.lastLine] }));
+    }
+    dzBlocks.push(...code._dz);
+  }
+  const dzBtn = document.getElementById('danger');
+  const dzSum = document.getElementById('dzsum');
+  const marks = document.getElementById('marks');
+  const VERB_ORDER = ['red', 'orange', 'yellow'];
+  function updateDanger() {
+    document.body.classList.toggle('dmode', dz);
+    const hasSql = !!view.querySelector('code.sqlc');
+    dzBtn.hidden = !hasSql;
+    dzSum.hidden = !hasSql || !dz;
+    dzBtn.textContent = dz ? 'Обычная подсветка' : '⚠ Режим опасности';
+    dzBtn.title = (dz ? 'Показать SQL как в SSMS' : 'Приглушить код и выделить то, что меняет базу') + ' (Ctrl+D)';
+    const hot = dzBlocks.filter((b) => b.level !== 'weak');
+    const counts = new Map();
+    for (const lvl of VERB_ORDER) for (const b of hot) if (b.level === lvl) counts.set(b.verb, (counts.get(b.verb) || 0) + 1);
+    const weak = dzBlocks.length - hot.length;
+    const parts = [...counts].map(([v, n]) => `${n} ${v}`);
+    if (weak) parts.push(`${weak} во временных`);
+    const top = VERB_ORDER.find((l) => hot.some((b) => b.level === l)) || '';
+    dzSum.className = top;
+    dzSum.textContent = (hot.length ? '⚠ ' : '✓ Опасного нет') + (hot.length ? parts.join(' · ') : weak ? ' · ' + parts.join(' · ') : '');
+    dzSum.title = dzSum.textContent + '\n' + (hot.length ? 'F8 — к следующему опасному месту, Shift+F8 — к предыдущему' : 'Изменений постоянных таблиц, схемы и прав не найдено');
+    placeMarks();
+  }
+  // метки опасных мест у полосы прокрутки
+  function placeMarks() {
+    marks.textContent = '';
+    if (!dz || editing || !dzBlocks.length) { marks.hidden = true; return; }
+    marks.hidden = false;
+    marks.style.right = Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px';
+    const H = document.scrollingElement.scrollHeight;
+    for (const b of dzBlocks) {
+      const t = b.el.getBoundingClientRect().top + window.scrollY;
+      const bt = b.elEnd.getBoundingClientRect().bottom + window.scrollY;
+      const m = document.createElement('i');
+      m.className = 'mk mk-' + b.level;
+      m.style.top = (t / H * 100) + '%';
+      m.style.height = ((bt - t) / H * 100) + '%';
+      m.title = b.label;
+      m.addEventListener('click', () => goBlock(b));
+      marks.appendChild(m);
+    }
+  }
+  function goBlock(b) {
+    b.el.scrollIntoView({ block: 'center' });
+    const L = b.code.children;
+    for (let i = b.line; i <= b.lastLine; i++) {
+      L[i].classList.remove('flash');
+      void L[i].offsetWidth;   // перезапуск анимации
+      L[i].classList.add('flash');
+    }
+  }
+  function nextBlock(dir) {
+    const list = dzBlocks.filter((b) => b.level !== 'weak');
+    if (!list.length || editing) return;
+    if (!dz) { dz = true; updateDanger(); }
+    const mid = window.innerHeight / 2;
+    const tops = list.map((b) => b.el.getBoundingClientRect().top - mid);
+    let i = dir > 0 ? tops.findIndex((t) => t > 5) : tops.findLastIndex((t) => t < -5);
+    if (i < 0) i = dir > 0 ? 0 : list.length - 1;   // по кругу
+    goBlock(list[i]);
+  }
+  function toggleDanger() {
+    if (editing) return;
+    dz = !dz;
+    updateDanger();
+  }
+  dzBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  dzBtn.addEventListener('click', toggleDanger);
+  dzSum.addEventListener('mousedown', (e) => e.preventDefault());
+  dzSum.addEventListener('click', () => nextBlock(1));
+  window.addEventListener('resize', placeMarks);
+
+  function decorate() {
+    dzBlocks = [];
+    view.querySelectorAll('pre > code').forEach((c) => {
+      if (/\blanguage-(sql|tsql|t-sql|mssql)\b/i.test(c.className)) sqlify(c);
+    });
+    updateDanger();
+    view.querySelectorAll('pre > code.language-diff').forEach(diffify);
+    view.querySelectorAll('pre').forEach((pre) => {
+      if (pre.parentElement.classList.contains('codewrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'codewrap';
+      const btn = document.createElement('button');
+      btn.className = 'cb'; btn.type = 'button'; btn.textContent = 'Копировать';
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const code = pre.querySelector('code') || pre;
+        // в diff копируем только то, что вставить: строки «+» и общие, без «−»
+        const text = code.dataset.diff
+          ? [...code.querySelectorAll('.dl:not(.del)')].map((d) => d.textContent).join('')
+          : code.textContent;
+        const ok = await copyText(text.replace(/\n$/, ''));
+        btn.textContent = ok ? 'Скопировано ✓' : 'Не удалось';
+        btn.classList.add('done');
+        setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('done'); }, 1500);
+      });
+      pre.replaceWith(wrap);
+      wrap.append(pre, btn);
+    });
+  }
+
+  // Вызывается из Rust
+  window.setView = (html) => {
+    view.innerHTML = html;
+    decorate();
+    if (pendingRatio !== null) { setRatio(pendingRatio); pendingRatio = null; }
+  };
+  window.onSaved = (ok) => {
+    if (ok && pendingSave !== null) saved = pendingSave;
+    pendingSave = null;
+    updateTitle();
+  };
+  window.__quit = () => post('quit\n' + ed.value);
+
+  ed.addEventListener('input', updateTitle);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (editing) leaveEdit(); else window.__quit();
+      return;
+    }
+    // e.code, а не e.key: работает при любой раскладке (Ctrl+S = Ctrl+Ы)
+    if (e.ctrlKey && !e.shiftKey && !e.altKey) {
+      if (e.code === 'KeyS') { e.preventDefault(); save(); return; }
+      if (e.code === 'KeyE') { e.preventDefault(); editing ? leaveEdit() : enterEdit(); return; }
+      if (e.code === 'KeyR') { e.preventDefault(); return; }
+      if (e.code === 'KeyW') { e.preventDefault(); cycleWidth(); return; }
+      if (e.code === 'KeyD') { e.preventDefault(); toggleDanger(); return; }
+    }
+    if (e.key === 'F8' && !e.ctrlKey && !e.altKey) { e.preventDefault(); nextBlock(e.shiftKey ? -1 : 1); return; }
+    if (e.key === 'F5') { e.preventDefault(); return; }
+    if (e.key === 'Tab' && editing && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end');
+      updateTitle();
+    }
+  });
+
+  // Двойной клик по тексту в просмотре открывает правку
+  view.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('a, button') && !window.getSelection().toString().trim()) enterEdit();
+  });
+
+  view.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href]');
+    if (!a) return;
+    const h = a.getAttribute('href');
+    if (h.startsWith('#')) return;
+    e.preventDefault();
+    post('open\n' + a.href);
+  });
+
+  document.addEventListener('contextmenu', (e) => { if (!editing) e.preventDefault(); });
+
+  // Тема: по умолчанию системная, ручной выбор запоминается
+  const themeBtn = document.getElementById('theme');
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === 'dark' : mq.matches;
+  };
+  function updateTheme() {
+    themeBtn.textContent = isDark() ? '☀ Светлая' : '☾ Тёмная';
+    themeBtn.title = 'Переключить тему';
+  }
+  themeBtn.addEventListener('mousedown', (e) => e.preventDefault()); // не отбирать фокус у текста
+  themeBtn.addEventListener('click', () => {
+    const t = isDark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    if (window.ipc) post('theme\n' + t); // запоминает Rust (реестр), не localStorage
+    updateTheme();
+  });
+  mq.addEventListener('change', updateTheme);
+
+  // Ширина текста: узко → широко → во всю ширину; выбор запоминает Rust (реестр)
+  const widthBtn = document.getElementById('width');
+  const WIDTHS = ['narrow', 'wide', 'full'];
+  const WLABEL = { narrow: '↔ Узко', wide: '↔ Широко', full: '↔ Во всю ширину' };
+  const curWidth = () => {
+    const w = document.documentElement.dataset.width;
+    return WIDTHS.includes(w) ? w : 'wide';
+  };
+  function updateWidth() {
+    // как у темы: подпись — что будет после нажатия, текущий режим — в подсказке
+    const cur = curWidth();
+    const next = WIDTHS[(WIDTHS.indexOf(cur) + 1) % WIDTHS.length];
+    widthBtn.textContent = WLABEL[next];
+    widthBtn.title = 'Сейчас: ' + WLABEL[cur].slice(2) + ' (Ctrl+W)';
+  }
+  function cycleWidth() {
+    const r = getRatio();
+    const w = WIDTHS[(WIDTHS.indexOf(curWidth()) + 1) % WIDTHS.length];
+    document.documentElement.dataset.width = w;
+    if (window.ipc) post('width\n' + w);
+    updateWidth();
+    setRatio(r); // остаться на том же месте документа
+    placeMarks();
+  }
+  widthBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  widthBtn.addEventListener('click', cycleWidth);
+
+  decorate();
+  updateHint();
+  updateTheme();
+  updateWidth();
+  updateTitle();
+})();
+</script>
+</body>
+</html>
