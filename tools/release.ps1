@@ -104,7 +104,7 @@ if (-not $Notes) {
 
 if ($DryRun) {
     Write-Host ''
-    Write-Host "Проверки и сборка прошли. Был бы выпущен $tag:" -ForegroundColor Green
+    Write-Host "Проверки и сборка прошли. Был бы выпущен ${tag}:" -ForegroundColor Green
     Write-Host "  exe: $exe ($sizeKb КБ, SHA-256 $hash)"
     Write-Host "  Что нового:`n$Notes"
     exit 0
