@@ -58,6 +58,16 @@ check('offset fetch', 'SELECT a FROM dbo.T ORDER BY a OFFSET 5 ROWS FETCH NEXT 5
 check('колонка close через запятую', 'UPDATE dbo.Q SET open = 1, close = 2 WHERE d = 1', ['orange: UPDATE · dbo.Q']);
 check('if exists + delete без ;', 'IF EXISTS (SELECT 1 FROM dbo.T) DELETE dbo.T WHERE a = 1 ELSE PRINT 1', ['red: DELETE · dbo.T']);
 check('кириллица в именах', 'DELETE FROM stg.[Справочник_Контрагенты] WHERE ПометкаУдаления = 0x01', ['red: DELETE · stg.[Справочник_Контрагенты]']);
+check('delete from alias from real', 'DELETE FROM t FROM dbo.Big t WHERE t.id = 1; DELETE FROM x FROM #tmp x WHERE x.id = 1',
+  ['red: DELETE · dbo.Big', 'weak: DELETE · #tmp']);
+check('use и транзакции', 'USE [ProdDB]\nGO\nBEGIN TRAN t1\nDELETE FROM dbo.T WHERE id = 1\nIF @@ERROR <> 0 ROLLBACK TRAN t1 ELSE COMMIT',
+  ['info: USE · [ProdDB] · смена БД', 'info: BEGIN TRAN · t1 · транзакция', 'red: DELETE · dbo.T', 'info: ROLLBACK · t1 · откат', 'info: COMMIT · фиксация']);
+check('with rollback не дублируется', 'ALTER DATABASE App SET SINGLE_USER WITH ROLLBACK IMMEDIATE',
+  ['yellow: ALTER DATABASE · App']);
+check('незакрытая скобка сбрасывается на GO', 'SELECT (1 + 2\nGO\nDELETE FROM dbo.T WHERE id = 1',
+  ['red: DELETE · dbo.T']);
+check('begin try / begin..end не путаются с tran', 'BEGIN TRY BEGIN SELECT 1 END END TRY BEGIN CATCH ROLLBACK END CATCH',
+  ['info: ROLLBACK · откат']);
 
 // отрисовка: номера строк, классы, подпись блока
 const r = sqlRender('SELECT 1\nDELETE FROM dbo.T\n  WHERE a = 1\n');

@@ -9,6 +9,7 @@ use std::ffi::OsString;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::{env, fs};
 
 use percent_encoding::percent_decode_str;
@@ -18,17 +19,30 @@ use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::platform::windows::IconExtWindows;
 use tao::window::{Icon, Theme, WindowBuilder};
-use wry::WebViewBuilder;
+use wry::{DragDropEvent, PageLoadEvent, WebViewBuilder};
 use wry::http::{Response, header::CONTENT_TYPE};
 
 const TEMPLATE: &str = include_str!("../assets/index.html");
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
+enum PendingAction {
+    Quit,
+    Reload,
+    OpenDialog,
+    OpenPath(PathBuf),
+}
+
 enum Ev {
     Eval(String),
     Title(String),
+    Show,
+    Theme(bool),
     /// Есть несохранённые правки: спросить пользователя (диалог показывается из цикла окна, не из IPC).
-    ConfirmQuit(String),
+    Confirm { action: PendingAction, text: String },
+    DoReload,
+    DoOpenDialog,
+    DoOpenPath(PathBuf),
+    DropFile(PathBuf),
     Error(String),
     Exit,
 }
@@ -85,6 +99,50 @@ struct State {
     enc: Enc,
     crlf: bool,
     ro: bool,
+    sql: bool,
+}
+
+struct Loaded {
+    path: PathBuf,
+    base: PathBuf,
+    name: String,
+    text: String,
+    body: String,
+    enc: Enc,
+    crlf: bool,
+    ro: bool,
+    sql: bool,
+    width: String,
+}
+
+fn load_file(path: PathBuf) -> std::io::Result<Loaded> {
+    let bytes = fs::read(&path)?;
+    // Не UTF-8 — читаем как Windows-1251 и не даём сохранять, чтобы не испортить символы.
+    let (mut text, enc) = decode(&bytes);
+    let ro = enc == Enc::Cp1251;
+    let sql = is_sql(&path);
+    let crlf = text.contains("\r\n");
+    if text.contains('\r') {
+        text = text.replace("\r\n", "\n").replace('\r', "\n");
+    }
+    let base = path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+    let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let body = if sql { sql_view(&text) } else { render(&text) };
+    let width = assoc::width(sql).unwrap_or_else(|| if sql { "full".into() } else { "wide".into() });
+    Ok(Loaded { path, base, name, text, body, enc, crlf, ro, sql, width })
+}
+
+fn pick_file(dir: Option<&Path>) -> Option<PathBuf> {
+    let mut d = FileDialog::new()
+        .add_filter("Markdown и SQL", &["md", "markdown", "mdown", "txt", "sql"])
+        .add_filter("SQL", &["sql"])
+        .add_filter("Все файлы", &["*"]);
+    if let Some(p) = dir {
+        if p.is_dir() {
+            d = d.set_directory(p);
+        }
+    }
+    d.pick_file()
 }
 
 impl State {
@@ -244,56 +302,40 @@ fn main() {
 
     let path = match args.first() {
         Some(p) => PathBuf::from(p),
-        None => match FileDialog::new()
-            .add_filter("Markdown и SQL", &["md", "markdown", "mdown", "txt", "sql"])
-            .add_filter("SQL", &["sql"])
-            .pick_file()
-        {
+        None => match pick_file(None) {
             Some(p) => p,
             None => return,
         },
     };
 
-    let bytes = match fs::read(&path) {
-        Ok(b) => b,
+    let loaded = match load_file(path.clone()) {
+        Ok(l) => l,
         Err(e) => {
             msg(MessageLevel::Error, &format!("Не удалось открыть файл:\n{}\n\n{e}", path.display()));
             return;
         }
     };
-    // Не UTF-8 — читаем как Windows-1251 и не даём сохранять, чтобы не испортить символы.
-    let (mut text, enc) = decode(&bytes);
-    let ro = enc == Enc::Cp1251;
-    let sql = is_sql(&path);
-    offer_association(sql);
-    let crlf = text.contains("\r\n");
-    if text.contains('\r') {
-        text = text.replace("\r\n", "\n").replace('\r', "\n");
-    }
-
-    let base = path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
-    let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    offer_association(loaded.sql);
 
     // Страница собирается один раз; пользовательский текст подставляется последним (без повторных замен).
     let nonce = nonce();
     let saved_theme = assoc::theme();
-    let saved_width = assoc::width();
     let (head, rest) = TEMPLATE.split_once("{{BODY}}").expect("template: BODY");
     let (mid, tail) = rest.split_once("{{RAW}}").expect("template: RAW");
     let fill = |s: &str| {
-        s.replace("{{NAME}}", &html_escape(&name))
-            .replace("{{RO}}", if ro { "1" } else { "0" })
-            .replace("{{KIND}}", if sql { "sql" } else { "md" })
+        s.replace("{{NAME}}", &html_escape(&loaded.name))
+            .replace("{{RO}}", if loaded.ro { "1" } else { "0" })
+            .replace("{{KIND}}", if loaded.sql { "sql" } else { "md" })
             .replace("{{NONCE}}", &nonce)
             .replace("{{THEME}}", saved_theme.as_deref().unwrap_or(""))
-            .replace("{{WIDTH}}", saved_width.as_deref().unwrap_or("wide"))
+            .replace("{{WIDTH}}", &loaded.width)
     };
     let index = Rc::new(format!(
         "{}{}{}{}{}",
         fill(head),
-        if sql { sql_view(&text) } else { render(&text) },
+        loaded.body,
         fill(mid),
-        html_escape(&text),
+        html_escape(&loaded.text),
         fill(tail)
     ));
     let csp = format!(
@@ -302,14 +344,30 @@ fn main() {
          base-uri 'none'; form-action 'none'"
     );
 
-    let state = Rc::new(RefCell::new(State { path: path.clone(), saved: text, enc, crlf, ro }));
+    let shared_base = Arc::new(Mutex::new(loaded.base));
+    let state = Rc::new(RefCell::new(State {
+        path: loaded.path,
+        saved: loaded.text,
+        enc: loaded.enc,
+        crlf: loaded.crlf,
+        ro: loaded.ro,
+        sql: loaded.sql,
+    }));
+    let pending_drop: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
 
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let pref_theme = match saved_theme.as_deref() {
+        Some("dark") => Some(Theme::Dark),
+        Some("light") => Some(Theme::Light),
+        _ => None,
+    };
     let window = WindowBuilder::new()
-        .with_title(format!("{name} — mdLister"))
+        .with_title(format!("{} — mdLister", loaded.name))
         .with_inner_size(LogicalSize::new(960.0, 820.0)) // размер при выходе из развёрнутого режима
         .with_maximized(true)
+        .with_visible(false) // показываем после загрузки страницы, без мелькания чёрного/белого фона
+        .with_theme(pref_theme)
         .with_window_icon(Icon::from_resource(1, None).ok()) // иконка из ресурсов exe (app.rc)
         .build(&event_loop)
         .expect("window");
@@ -319,17 +377,26 @@ fn main() {
         None => window.theme() == Theme::Dark,
     };
     let bg = if dark { (24, 24, 27, 255) } else { (255, 255, 255, 255) };
+    window.set_background_color(Some(bg));
 
     let index_bytes: Vec<u8> = index.as_bytes().to_vec();
-    let proto_base = base.clone();
+    let proto_base = shared_base.clone();
     let ipc_state = state.clone();
     let ipc_proxy = proxy.clone();
+    let ipc_drop = pending_drop.clone();
     let title_proxy = proxy.clone();
-    let link_base = base.clone();
+    let load_proxy = proxy.clone();
+    let drag_proxy = proxy.clone();
+    let link_base = shared_base.clone();
 
     let webview = WebViewBuilder::new()
         .with_background_color(bg)
         .with_devtools(false)
+        .with_on_page_load_handler(move |ev, _| {
+            if matches!(ev, PageLoadEvent::Finished) {
+                let _ = load_proxy.send_event(Ev::Show);
+            }
+        })
         .with_custom_protocol("md".into(), move |_id, req| {
             let p = req.uri().path();
             if p == "/" || p.is_empty() {
@@ -341,7 +408,8 @@ fn main() {
             }
             let rel = percent_decode_str(p.trim_start_matches('/')).decode_utf8_lossy().to_string();
             let found = if safe_rel(&rel) {
-                let full = proto_base.join(&rel);
+                let base = proto_base.lock().unwrap().clone();
+                let full = base.join(&rel);
                 fs::read(&full).ok().map(|b| (b, mime(&full)))
             } else {
                 None
@@ -350,6 +418,26 @@ fn main() {
                 Some((b, m)) => Response::builder().header(CONTENT_TYPE, m).body(Cow::Owned(b)).unwrap(),
                 None => Response::builder().status(404).body(Cow::Borrowed(&b""[..])).unwrap(),
             }
+        })
+        .with_drag_drop_handler(move |ev| {
+            match ev {
+                DragDropEvent::Enter { paths, .. } => {
+                    if paths.iter().any(|p| p.is_file()) {
+                        let _ = drag_proxy.send_event(Ev::Eval("window.setDragOver && window.setDragOver(true)".into()));
+                    }
+                }
+                DragDropEvent::Leave => {
+                    let _ = drag_proxy.send_event(Ev::Eval("window.setDragOver && window.setDragOver(false)".into()));
+                }
+                DragDropEvent::Drop { paths, .. } => {
+                    let _ = drag_proxy.send_event(Ev::Eval("window.setDragOver && window.setDragOver(false)".into()));
+                    if let Some(p) = paths.into_iter().find(|p| p.is_file()) {
+                        let _ = drag_proxy.send_event(Ev::DropFile(p));
+                    }
+                }
+                _ => {}
+            }
+            true
         })
         .with_navigation_handler(|url| {
             let u = url.to_ascii_lowercase();
@@ -362,6 +450,10 @@ fn main() {
         .with_ipc_handler(move |req| {
             let body: &str = req.body();
             let (cmd, rest) = body.split_once('\n').unwrap_or((body, ""));
+            let is_dirty = |text: &str| {
+                let s = ipc_state.borrow();
+                !s.ro && s.saved != text
+            };
             match cmd {
                 "render" => {
                     let js = format!("window.setView({})", serde_json::to_string(&render(rest)).unwrap());
@@ -380,23 +472,96 @@ fn main() {
                     }
                 }
                 "quit" => {
-                    let dirty = {
-                        let s = ipc_state.borrow();
-                        !s.ro && s.saved != rest
+                    let ev = if is_dirty(rest) {
+                        Ev::Confirm { action: PendingAction::Quit, text: rest.to_string() }
+                    } else {
+                        Ev::Exit
                     };
-                    let _ = ipc_proxy.send_event(if dirty { Ev::ConfirmQuit(rest.to_string()) } else { Ev::Exit });
+                    let _ = ipc_proxy.send_event(ev);
                 }
-                "theme" => assoc::set_theme(rest),
-                "width" => assoc::set_width(rest),
-                "open" => open_link(rest, &link_base),
+                "reload" => {
+                    let ev = if is_dirty(rest) {
+                        Ev::Confirm { action: PendingAction::Reload, text: rest.to_string() }
+                    } else {
+                        Ev::DoReload
+                    };
+                    let _ = ipc_proxy.send_event(ev);
+                }
+                "open_file" => {
+                    let ev = if is_dirty(rest) {
+                        Ev::Confirm { action: PendingAction::OpenDialog, text: rest.to_string() }
+                    } else {
+                        Ev::DoOpenDialog
+                    };
+                    let _ = ipc_proxy.send_event(ev);
+                }
+                "drop_ready" => {
+                    if let Some(p) = ipc_drop.borrow_mut().take() {
+                        let ev = if is_dirty(rest) {
+                            Ev::Confirm { action: PendingAction::OpenPath(p), text: rest.to_string() }
+                        } else {
+                            Ev::DoOpenPath(p)
+                        };
+                        let _ = ipc_proxy.send_event(ev);
+                    }
+                }
+                "ready" => {
+                    let _ = ipc_proxy.send_event(Ev::Show);
+                }
+                "theme" => {
+                    assoc::set_theme(rest);
+                    if rest == "light" || rest == "dark" {
+                        let _ = ipc_proxy.send_event(Ev::Theme(rest == "dark"));
+                    }
+                }
+                "width" => {
+                    let sql = ipc_state.borrow().sql;
+                    assoc::set_width(sql, rest);
+                }
+                "open" => {
+                    let base = link_base.lock().unwrap().clone();
+                    open_link(rest, &base);
+                }
                 _ => {}
             }
         })
         .with_url("md://localhost/")
         .build(&window)
         .expect("webview");
-    let _ = webview.focus();
 
+    let open_path = move |p: PathBuf, reloaded: bool, wv: &wry::WebView, st_ref: &Rc<RefCell<State>>, sb: &Arc<Mutex<PathBuf>>| {
+        match load_file(p.clone()) {
+            Ok(ld) => {
+                if !reloaded {
+                    offer_association(ld.sql);
+                }
+                *sb.lock().unwrap() = ld.base;
+                {
+                    let mut st = st_ref.borrow_mut();
+                    st.path = ld.path;
+                    st.saved = ld.text.clone();
+                    st.enc = ld.enc;
+                    st.crlf = ld.crlf;
+                    st.ro = ld.ro;
+                    st.sql = ld.sql;
+                }
+                let payload = serde_json::json!({
+                    "name": ld.name,
+                    "kind": if ld.sql { "sql" } else { "md" },
+                    "ro": ld.ro,
+                    "width": ld.width,
+                    "body": ld.body,
+                    "raw": ld.text,
+                    "reloaded": reloaded,
+                });
+                let js = format!("window.onFileLoaded && window.onFileLoaded({payload})");
+                let _ = wv.evaluate_script(&js);
+            }
+            Err(e) => msg(MessageLevel::Error, &format!("Не удалось открыть файл:\n{}\n\n{e}", p.display())),
+        }
+    };
+
+    let mut shown = false;
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
@@ -408,29 +573,108 @@ fn main() {
                 let _ = webview.evaluate_script(&js);
             }
             Event::UserEvent(Ev::Title(t)) => window.set_title(&t),
-            Event::UserEvent(Ev::Error(text)) => msg(MessageLevel::Error, &text),
-            Event::UserEvent(Ev::ConfirmQuit(text)) => {
-                let r = MessageDialog::new()
-                    .set_title("mdLister")
-                    .set_description(
-                        "Есть несохранённые изменения.\n\n\
-                         Да — сохранить и выйти\nНет — выйти без сохранения\nОтмена — остаться",
-                    )
-                    .set_level(MessageLevel::Warning)
-                    .set_buttons(MessageButtons::YesNoCancel)
-                    .show();
-                match r {
-                    MessageDialogResult::Yes => {
-                        let res = state.borrow_mut().save(&text);
-                        match res {
-                            Ok(()) => *control_flow = ControlFlow::Exit,
-                            Err(e) => msg(MessageLevel::Error, &format!("Не удалось сохранить файл:\n{e}")),
-                        }
-                    }
-                    MessageDialogResult::No => *control_flow = ControlFlow::Exit,
-                    _ => {}
+            Event::UserEvent(Ev::Show) => {
+                if !shown {
+                    shown = true;
+                    window.set_visible(true);
+                    window.set_focus();
+                    let _ = webview.focus();
                 }
             }
+            Event::UserEvent(Ev::Theme(is_dark)) => {
+                let c = if is_dark { (24, 24, 27, 255) } else { (255, 255, 255, 255) };
+                window.set_theme(Some(if is_dark { Theme::Dark } else { Theme::Light }));
+                window.set_background_color(Some(c));
+                let _ = webview.set_background_color(c);
+            }
+            Event::UserEvent(Ev::Error(text)) => msg(MessageLevel::Error, &text),
+            Event::UserEvent(Ev::DropFile(p)) => {
+                *pending_drop.borrow_mut() = Some(p);
+                let _ = webview.evaluate_script("window.__checkDrop && window.__checkDrop()");
+            }
+            Event::UserEvent(Ev::DoReload) => {
+                let p = state.borrow().path.clone();
+                open_path(p, true, &webview, &state, &shared_base);
+            }
+            Event::UserEvent(Ev::DoOpenDialog) => {
+                let dir = shared_base.lock().unwrap().clone();
+                if let Some(p) = pick_file(Some(&dir)) {
+                    open_path(p, false, &webview, &state, &shared_base);
+                }
+            }
+            Event::UserEvent(Ev::DoOpenPath(p)) => {
+                open_path(p, false, &webview, &state, &shared_base);
+            }
+            Event::UserEvent(Ev::Confirm { action, text }) => match action {
+                PendingAction::Reload => {
+                    let r = MessageDialog::new()
+                        .set_title("mdLister")
+                        .set_description("Есть несохранённые изменения.\n\nПерезагрузить файл с диска и потерять правки?")
+                        .set_level(MessageLevel::Warning)
+                        .set_buttons(MessageButtons::YesNo)
+                        .show();
+                    if r == MessageDialogResult::Yes {
+                        let p = state.borrow().path.clone();
+                        open_path(p, true, &webview, &state, &shared_base);
+                    }
+                }
+                PendingAction::Quit => {
+                    let r = MessageDialog::new()
+                        .set_title("mdLister")
+                        .set_description(
+                            "Есть несохранённые изменения.\n\n\
+                             Да — сохранить и выйти\nНет — выйти без сохранения\nОтмена — остаться",
+                        )
+                        .set_level(MessageLevel::Warning)
+                        .set_buttons(MessageButtons::YesNoCancel)
+                        .show();
+                    match r {
+                        MessageDialogResult::Yes => match state.borrow_mut().save(&text) {
+                            Ok(()) => *control_flow = ControlFlow::Exit,
+                            Err(e) => msg(MessageLevel::Error, &format!("Не удалось сохранить файл:\n{e}")),
+                        },
+                        MessageDialogResult::No => *control_flow = ControlFlow::Exit,
+                        _ => {}
+                    }
+                }
+                PendingAction::OpenDialog | PendingAction::OpenPath(_) => {
+                    let r = MessageDialog::new()
+                        .set_title("mdLister")
+                        .set_description(
+                            "Есть несохранённые изменения.\n\n\
+                             Да — сохранить и открыть другой файл\nНет — открыть без сохранения\nОтмена — остаться",
+                        )
+                        .set_level(MessageLevel::Warning)
+                        .set_buttons(MessageButtons::YesNoCancel)
+                        .show();
+                    let proceed = match r {
+                        MessageDialogResult::Yes => match state.borrow_mut().save(&text) {
+                            Ok(()) => {
+                                let _ = webview.evaluate_script("window.onSaved && window.onSaved(true)");
+                                true
+                            }
+                            Err(e) => {
+                                msg(MessageLevel::Error, &format!("Не удалось сохранить файл:\n{e}"));
+                                false
+                            }
+                        },
+                        MessageDialogResult::No => true,
+                        _ => false,
+                    };
+                    if proceed {
+                        match action {
+                            PendingAction::OpenPath(p) => open_path(p, false, &webview, &state, &shared_base),
+                            PendingAction::OpenDialog => {
+                                let dir = shared_base.lock().unwrap().clone();
+                                if let Some(p) = pick_file(Some(&dir)) {
+                                    open_path(p, false, &webview, &state, &shared_base);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            },
             Event::UserEvent(Ev::Exit) => *control_flow = ControlFlow::Exit,
             _ => {}
         }
@@ -446,7 +690,7 @@ mod tests {
         fs::write(&p, initial).unwrap();
         let (text, enc) = decode(initial);
         let crlf = text.contains("\r\n");
-        let mut st = State { path: p.clone(), saved: String::new(), enc, crlf, ro: false };
+        let mut st = State { path: p.clone(), saved: String::new(), enc, crlf, ro: false, sql: false };
         st.save(new_text).unwrap();
         let out = fs::read(&p).unwrap();
         let _ = fs::remove_file(&p);
@@ -480,7 +724,7 @@ mod tests {
         let (t, enc) = decode(b"select '\xCF\xF0\xE8\xE2\xE5\xF2 \xA8\xB8 \xB9'");
         assert_eq!(t, "select 'Привет Ёё №'");
         assert_eq!(enc, Enc::Cp1251);
-        let mut st = State { path: env::temp_dir().join("never_written.sql"), saved: String::new(), enc, crlf: false, ro: true };
+        let mut st = State { path: env::temp_dir().join("never_written.sql"), saved: String::new(), enc, crlf: false, ro: true, sql: false };
         assert!(st.save("x").is_err());
     }
 

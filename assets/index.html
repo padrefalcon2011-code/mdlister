@@ -9,6 +9,9 @@
   --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d8dee4;
   --code-bg: #f3f4f6; --link: #0969da; --quote: #d0d7de; --accent: #0969da;
   --sel: #b6d7ff;
+  --bar-h: 42px; --bar-bg: rgba(255, 255, 255, .94);
+  --pop-bg: #ffffff; --pop-shadow: 0 8px 28px rgba(0, 0, 0, .14);
+  --info: #4f6ef7; --hit-bg: rgba(255, 212, 59, .45); --hit-cur: #f59f00;
   /* SQL как в SSMS; --dim — «фон» в режиме опасности */
   --sql-kw: #0000ff; --sql-fn: #c000c0; --sql-op: #808080; --sql-sq: #d00000; --sql-cm: #008000; --sql-sys: #800000;
   --dim: #b3b8bf; --ok: #1a7f37;
@@ -19,6 +22,8 @@
     --bg: #18181b; --fg: #e4e4e7; --muted: #9a9aa5; --line: #34343c;
     --code-bg: #26262c; --link: #6cb6ff; --quote: #4a4a55; --accent: #6cb6ff;
     --sel: #264f78;
+    --bar-bg: rgba(24, 24, 27, .94); --pop-bg: #202026; --pop-shadow: 0 10px 32px rgba(0, 0, 0, .5);
+    --info: #6d8dff; --hit-bg: rgba(250, 176, 5, .32); --hit-cur: #f59f00;
     --sql-kw: #569cd6; --sql-fn: #d16fce; --sql-op: #9b9b9b; --sql-sq: #d69d85; --sql-cm: #57a64a; --sql-sys: #e07a7a;
     --dim: #55555e; --ok: #3fb950;
   }
@@ -29,6 +34,8 @@
   --bg: #18181b; --fg: #e4e4e7; --muted: #9a9aa5; --line: #34343c;
   --code-bg: #26262c; --link: #6cb6ff; --quote: #4a4a55; --accent: #6cb6ff;
   --sel: #264f78;
+  --bar-bg: rgba(24, 24, 27, .94); --pop-bg: #202026; --pop-shadow: 0 10px 32px rgba(0, 0, 0, .5);
+  --info: #6d8dff; --hit-bg: rgba(250, 176, 5, .32); --hit-cur: #f59f00;
   --sql-kw: #569cd6; --sql-fn: #d16fce; --sql-op: #9b9b9b; --sql-sq: #d69d85; --sql-cm: #57a64a; --sql-sys: #e07a7a;
   --dim: #55555e; --ok: #3fb950;
 }
@@ -40,15 +47,16 @@ body {
 }
 ::selection { background: var(--sel); }
 
-#view { max-width: 820px; margin: 0 auto; padding: 36px 28px 96px; overflow-wrap: anywhere; }
-/* ширина колонки текста: узко / широко / во всю ширину окна (кнопка в углу) */
+#view { max-width: 820px; margin: 0 auto; padding: calc(var(--bar-h) + 22px) 28px 96px; overflow-wrap: anywhere; }
+/* ширина колонки текста: узко / широко / во всю ширину окна */
 :root[data-width="wide"] #view { max-width: 1200px; }
-:root[data-width="full"] #view { max-width: none; padding-left: 48px; padding-right: 48px; }
+:root[data-width="full"] #view { max-width: none; padding-left: 40px; padding-right: 40px; }
 :root[data-width="wide"] #ed { max-width: 1240px; }
-:root[data-width="full"] #ed { max-width: none; padding-left: 48px; padding-right: 48px; }
+:root[data-width="full"] #ed { max-width: none; padding-left: 40px; padding-right: 40px; }
 #view > :first-child { margin-top: 0; }
 #view h1, #view h2, #view h3, #view h4, #view h5, #view h6 {
   line-height: 1.25; margin: 1.8em 0 .6em; font-weight: 650;
+  scroll-margin-top: calc(var(--bar-h) + 14px);
 }
 #view h1 { font-size: 2em;   padding-bottom: .3em; border-bottom: 1px solid var(--line); }
 #view h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid var(--line); }
@@ -100,7 +108,7 @@ body {
 .sqlc .q-sq { color: var(--sql-sq); } .sqlc .q-cm { color: var(--sql-cm); } .sqlc .q-sys { color: var(--sql-sys); }
 #view pre code.sqlc .ln { display: block; margin: 0 -16px; padding: 0 16px; min-width: fit-content; }
 /* файл .sql целиком: без плашки, с номерами строк (номер не выделяется и не копируется) */
-#view:has(pre.sqlfile) { padding-top: 56px; }  /* панель кнопок не закрывает первые строки */
+#view:has(pre.sqlfile) { padding-top: calc(var(--bar-h) + 12px); }
 #view pre.sqlfile { background: none; padding: 0; border-radius: 0; overflow-x: auto; }
 #view pre.sqlfile code.sqlc .ln { margin: 0; padding: 0 16px 0 0; }
 #view pre.sqlfile .ln::before {
@@ -116,24 +124,30 @@ body {
 .dmode .sqlc .ln.dz-red    { background: rgba(229, 72, 77, .14);  box-shadow: inset 4px 0 #e5484d; }
 .dmode .sqlc .ln.dz-orange { background: rgba(247, 107, 21, .13); box-shadow: inset 4px 0 #f76b15; }
 .dmode .sqlc .ln.dz-yellow { background: rgba(214, 164, 0, .13);  box-shadow: inset 4px 0 #d6a400; }
+.dmode .sqlc .ln.dz-info   { background: rgba(79, 110, 247, .12); box-shadow: inset 3px 0 var(--info); }
 .dmode .sqlc .ln.dz-weak   { box-shadow: inset 2px 0 rgba(46, 160, 67, .55); }
 .dmode .sqlc .tg { font-weight: 700; color: #fff; border-radius: 3px; padding: 0 3px; margin: 0 -3px; }
 .dmode .sqlc .tg-red { background: #e5484d; } .dmode .sqlc .tg-orange { background: #f76b15; }
-.dmode .sqlc .tg-yellow { background: #b88c00; } .dmode .sqlc .tg-weak { background: none; color: var(--muted); }
+.dmode .sqlc .tg-yellow { background: #b88c00; } .dmode .sqlc .tg-info { background: var(--info); }
+.dmode .sqlc .tg-weak { background: none; color: var(--muted); }
 .dmode .dzl { display: inline; }
 .dmode .dzl::before {
   content: attr(data-lbl); margin-left: 2em; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   font: 600 11px/1 "Segoe UI", system-ui, sans-serif; color: #fff; vertical-align: 1px; user-select: none;
 }
-.dzl-red::before { background: #e5484d; } .dzl-orange::before { background: #f76b15; } .dzl-yellow::before { background: #b88c00; }
+.dzl-red::before { background: #e5484d; } .dzl-orange::before { background: #f76b15; }
+.dzl-yellow::before { background: #b88c00; } .dzl-info::before { background: var(--info); }
 /* временные таблицы: не опасно, но место должно быть видно — зелёная плашка */
 .dmode .dzl-weak::before { background: rgba(46, 160, 67, .16); color: var(--ok); border: 1px solid rgba(46, 160, 67, .55); }
 @keyframes dzflash { from { outline: 2px solid var(--accent); } to { outline: 2px solid transparent; } }
 .sqlc .ln.flash { animation: dzflash 1.4s ease-out; }
-#marks { position: fixed; top: 0; bottom: 0; right: 0; width: 9px; z-index: 9; pointer-events: none; }
+#marks { position: fixed; top: var(--bar-h); bottom: 0; right: 0; width: 9px; z-index: 9; pointer-events: none; }
 #marks .mk { position: absolute; left: 0; right: 0; min-height: 4px; border-radius: 2px; pointer-events: auto; cursor: pointer; }
-#marks .mk-red { background: #e5484d; } #marks .mk-orange { background: #f76b15; } #marks .mk-yellow { background: #d6a400; }
-#marks .mk-weak { background: #2ea043; opacity: .6; left: 4px; }
+#marks .mk-red { background: #e5484d; z-index: 5; }
+#marks .mk-orange { background: #f76b15; z-index: 4; }
+#marks .mk-yellow { background: #d6a400; z-index: 3; }
+#marks .mk-info { background: var(--info); left: 2px; z-index: 2; }
+#marks .mk-weak { background: #2ea043; opacity: .65; left: 4px; z-index: 1; }
 #view table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
 #view th, #view td { border: 1px solid var(--line); padding: 6px 13px; }
 #view th { background: var(--code-bg); font-weight: 600; }
@@ -146,53 +160,242 @@ body {
 }
 #view .footnotes { font-size: .9em; color: var(--muted); border-top: 1px solid var(--line); margin-top: 2em; }
 
+/* Поиск по тексту */
+mark.fhit { background: var(--hit-bg); color: inherit; border-radius: 2px; padding: 0; }
+mark.fhit.cur { background: var(--hit-cur); color: #111; outline: 1px solid var(--hit-cur); }
+
 #ed {
-  display: block; width: 100%; max-width: 900px; height: 100vh; margin: 0 auto; padding: 28px 28px 60px;
+  display: block; width: 100%; max-width: 900px; height: 100vh; margin: 0 auto;
+  padding: calc(var(--bar-h) + 16px) 28px 60px;
   border: 0; outline: 0; resize: none; background: var(--bg); color: var(--fg);
   font: 15px/1.6 "Cascadia Mono", Consolas, "Courier New", monospace;
   tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere;
 }
+
+/* Закреплённая верхняя шапка */
 #bar {
-  position: fixed; top: 12px; right: 16px; z-index: 10; pointer-events: none;
-  display: flex; gap: 8px; align-items: center;
+  position: fixed; top: 0; left: 0; right: 0; height: var(--bar-h); z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px;
+  background: var(--bar-bg); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  font: 12px/1 "Segoe UI", system-ui, sans-serif;
 }
-#hint, #theme, #width, #danger, #dzsum {
-  font: 12px/1 "Segoe UI", system-ui, sans-serif; color: var(--muted);
-  background: var(--code-bg); border: 1px solid var(--line); border-radius: 999px;
-  padding: 7px 12px; opacity: .85; white-space: nowrap;
+#bar-l, #bar-r { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#bar-l { flex: 1 1 auto; }
+#bar-r { flex: 0 0 auto; }
+.tb, #dzsum {
+  font: inherit; color: var(--muted); background: var(--code-bg);
+  border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px;
+  white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  transition: border-color .12s, color .12s, background .12s;
 }
-#theme, #width, #danger, #dzsum { pointer-events: auto; cursor: pointer; }
-#theme:hover, #width:hover, #danger:hover, #dzsum:hover { opacity: 1; color: var(--fg); border-color: var(--muted); }
-#dzsum { font-weight: 600; opacity: 1; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
-#bar { left: 16px; justify-content: flex-end; }
-#bar > :not(#dzsum) { flex-shrink: 0; }
-#dzsum.red, #dzsum.orange, #dzsum.yellow { color: #fff; }
+.tb:hover, #dzsum:hover { color: var(--fg); border-color: var(--muted); }
+.tb.ico { padding: 6px 8px; }
+.tb.ico svg { width: 14px; height: 14px; display: block; }
+.tb.active { border-color: var(--accent); color: var(--accent); }
+.tb.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.tb.primary:hover { color: #fff; filter: brightness(1.08); }
+#dzgrp { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+#dzsum { font-weight: 600; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; border-radius: 999px; padding: 6px 11px; }
+#dzsum.red, #dzsum.orange, #dzsum.yellow, #dzsum.info { color: #fff; }
 #dzsum.red { background: #e5484d; border-color: #e5484d; }
 #dzsum.orange { background: #f76b15; border-color: #f76b15; }
 #dzsum.yellow { background: #b88c00; border-color: #b88c00; }
-#dzsum.red:hover, #dzsum.orange:hover, #dzsum.yellow:hover { color: #fff; filter: brightness(1.1); }
-#danger[hidden], #dzsum[hidden], #marks[hidden] { display: none; }
-#hint b { color: var(--fg); font-weight: 600; }
-#hint.edit { border-color: var(--accent); color: var(--fg); }
-#hint.edit .mode { color: var(--accent); font-weight: 700; }
-#ed[hidden], #view[hidden] { display: none; }
+#dzsum.info { background: var(--info); border-color: var(--info); }
+#dzsum.red:hover, #dzsum.orange:hover, #dzsum.yellow:hover, #dzsum.info:hover { color: #fff; filter: brightness(1.1); }
+#dznav {
+  display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 7px; padding: 2px;
+}
+#dznav button {
+  border: 0; background: none; color: var(--muted); cursor: pointer; padding: 3px 6px;
+  border-radius: 5px; font: 10px/1 "Segoe UI", system-ui, sans-serif;
+}
+#dznav button:hover { background: var(--bg); color: var(--fg); }
+#dzpos { font: 11px/1 "Cascadia Mono", Consolas, monospace; color: var(--muted); padding: 0 4px; font-variant-numeric: tabular-nums; }
+#edgrp { display: inline-flex; align-items: center; gap: 6px; }
+.edmode { color: var(--accent); font-weight: 700; margin-right: 2px; white-space: nowrap; }
+#robadge {
+  color: var(--muted); background: var(--code-bg); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 10px; white-space: nowrap;
+}
+@keyframes roflash { 0%, 100% { border-color: var(--line); } 50% { border-color: #e5484d; color: #e5484d; } }
+#robadge.warn { animation: roflash .6s ease 2; }
+
+/* Выпадающие панели (навигатор опасности, оглавление) */
+.pop {
+  position: fixed; top: calc(var(--bar-h) + 6px); left: 12px; z-index: 30;
+  background: var(--pop-bg); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: var(--pop-shadow); display: flex; flex-direction: column; overflow: hidden;
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+}
+#dzpop { width: min(560px, calc(100vw - 24px)); max-height: min(68vh, 520px); }
+#dzflt {
+  display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 10px;
+  border-bottom: 1px solid var(--line); background: var(--code-bg);
+}
+.fchip {
+  font: 11px/1 "Segoe UI", system-ui, sans-serif; padding: 5px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.fchip:hover { color: var(--fg); border-color: var(--muted); }
+.fchip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.dot-red { background: #e5484d; } .dot-orange { background: #f76b15; }
+.dot-yellow { background: #d6a400; } .dot-info { background: var(--info); } .dot-weak { background: #2ea043; }
+.fchip.on .dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, .7); }
+#dzlist, #toclist { overflow-y: auto; padding: 4px; }
+.dzitem {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
+  border: 0; background: none; color: var(--fg); padding: 7px 10px; border-radius: 7px;
+  cursor: pointer; font: 13px/1.35 "Segoe UI", system-ui, sans-serif;
+}
+.dzitem:hover { background: var(--code-bg); }
+.dzitem.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dzln {
+  font: 11px/1 "Cascadia Mono", Consolas, monospace; color: var(--muted);
+  flex-shrink: 0; min-width: 48px; text-align: right; font-variant-numeric: tabular-nums;
+}
+.dztxt { overflow-wrap: anywhere; }
+.dzempty { padding: 14px 12px; color: var(--muted); text-align: center; }
+
+#tocpop { width: min(360px, calc(100vw - 24px)); max-height: min(68vh, 520px); }
+.tocitem {
+  display: block; width: 100%; text-align: left; border: 0; background: none; color: var(--fg);
+  padding: 6px 10px; border-radius: 6px; cursor: pointer;
+  font: 13px/1.35 "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tocitem:hover { background: var(--code-bg); }
+.tocitem.active { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.toc-2 { padding-left: 20px; } .toc-3 { padding-left: 32px; color: var(--muted); } .toc-4 { padding-left: 44px; color: var(--muted); font-size: 12px; }
+
+/* Плавающие панели поиска и перехода к строке */
+.floatbar {
+  position: fixed; top: calc(var(--bar-h) + 8px); right: 18px; z-index: 28;
+  display: flex; align-items: center; gap: 5px; padding: 6px 8px;
+  background: var(--pop-bg); border: 1px solid var(--line); border-radius: 9px;
+  box-shadow: var(--pop-shadow); font: 12px/1 "Segoe UI", system-ui, sans-serif;
+}
+.floatbar input {
+  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  border-radius: 6px; padding: 5px 8px; outline: 0; font: 13px/1.2 "Segoe UI", system-ui, sans-serif;
+}
+.floatbar input:focus { border-color: var(--accent); }
+#findin { width: 210px; }
+#gotoin { width: 92px; font-family: "Cascadia Mono", Consolas, monospace; }
+#findcnt, #gotomax {
+  color: var(--muted); font: 11px/1 "Cascadia Mono", Consolas, monospace;
+  min-width: 38px; text-align: center; font-variant-numeric: tabular-nums;
+}
+#findcnt.miss { color: #e5484d; }
+.fb {
+  border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer;
+  padding: 5px 7px; border-radius: 5px; font: 12px/1 "Segoe UI", system-ui, sans-serif;
+}
+.fb:hover { background: var(--code-bg); color: var(--fg); }
+.fb.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+/* Контекстное меню в режиме просмотра */
+#ctxmenu {
+  position: fixed; z-index: 40; min-width: 196px; padding: 4px;
+  background: var(--pop-bg); border: 1px solid var(--line); border-radius: 9px;
+  box-shadow: var(--pop-shadow); font: 13px/1.2 "Segoe UI", system-ui, sans-serif;
+}
+.ctxitem {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  width: 100%; border: 0; background: none; color: var(--fg); padding: 7px 10px;
+  border-radius: 6px; cursor: pointer; text-align: left; font: inherit;
+}
+.ctxitem:hover:not(:disabled) { background: var(--code-bg); }
+.ctxitem:disabled { color: var(--dim); cursor: default; }
+.ctxitem kbd { color: var(--muted); font: 11px/1 "Segoe UI", system-ui, sans-serif; }
+.ctxsep { height: 1px; background: var(--line); margin: 4px 6px; }
+
+/* Уведомление (toast) и оверлей Drag & Drop */
+#toast {
+  position: fixed; bottom: 18px; right: 20px; z-index: 35;
+  background: var(--pop-bg); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 9px; padding: 8px 14px; box-shadow: var(--pop-shadow);
+  font: 13px/1.2 "Segoe UI", system-ui, sans-serif; pointer-events: none;
+}
+#toast.ok { border-color: var(--ok); color: var(--ok); font-weight: 600; }
+#dropov {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+#dropov > div {
+  padding: 24px 36px; border-radius: 14px; border: 2px dashed var(--accent);
+  background: var(--pop-bg); color: var(--fg); font: 600 16px/1.4 "Segoe UI", system-ui, sans-serif;
+  box-shadow: var(--pop-shadow);
+}
+
+[hidden] { display: none !important; }
 body.editing { overflow: hidden; }
 </style>
 </head>
 <body data-name="{{NAME}}" data-ro="{{RO}}" data-kind="{{KIND}}">
+<header id="bar">
+  <div id="bar-l">
+    <div id="dzgrp" hidden>
+      <button id="dzsum" type="button"></button>
+      <div id="dznav" hidden>
+        <button id="dzprev" type="button" title="Предыдущее (Shift+F8)">▲</button>
+        <span id="dzpos"></span>
+        <button id="dznext" type="button" title="Следующее (F8)">▼</button>
+      </div>
+    </div>
+    <button id="tocbtn" class="tb" type="button" hidden title="Оглавление документа">☰ Оглавление</button>
+    <div id="edgrp" hidden>
+      <span class="edmode">✎ Правка</span>
+      <button id="savebtn" class="tb primary" type="button" title="Сохранить файл (Ctrl+S)">Сохранить</button>
+      <button id="donebtn" class="tb" type="button" title="Вернуться к просмотру (Esc)">Просмотр</button>
+    </div>
+    <span id="robadge" hidden title="Файл в кодировке Windows-1251 открыт только для чтения">Только чтение · Win-1251</span>
+  </div>
+  <div id="bar-r">
+    <button id="danger" class="tb" type="button" hidden></button>
+    <button id="editbtn" class="tb" type="button" title="Правка текста (Ctrl+E)">✎ Правка</button>
+    <button id="findbtn" class="tb ico" type="button" title="Поиск (Ctrl+F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14" stroke-linecap="round"/></svg></button>
+    <button id="openbtn" class="tb ico" type="button" title="Открыть файл (Ctrl+O)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.4 1.5h4.6A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg></button>
+    <button id="reloadbtn" class="tb ico" type="button" title="Обновить с диска (F5)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.8h-2.8"/></svg></button>
+    <button id="width" class="tb" type="button"></button>
+    <button id="theme" class="tb ico" type="button"></button>
+  </div>
+</header>
 <main id="view">{{BODY}}</main>
 <textarea id="ed" hidden spellcheck="false" autocomplete="off">
 {{RAW}}</textarea>
-<div id="bar"><button id="dzsum" type="button" hidden></button><button id="danger" type="button" hidden></button><div id="hint"></div><button id="width" type="button"></button><button id="theme" type="button"></button></div>
 <div id="marks" hidden></div>
+<div id="dzpop" class="pop" hidden><div id="dzflt"></div><div id="dzlist"></div></div>
+<div id="tocpop" class="pop" hidden><div id="toclist"></div></div>
+<div id="findbar" class="floatbar" hidden>
+  <input id="findin" type="text" placeholder="Поиск…" autocomplete="off">
+  <span id="findcnt"></span>
+  <button id="findcase" class="fb" type="button" title="Учитывать регистр">Aa</button>
+  <button id="findprev" class="fb" type="button" title="Предыдущее (Shift+Enter)">▲</button>
+  <button id="findnext" class="fb" type="button" title="Следующее (Enter)">▼</button>
+  <button id="findclose" class="fb" type="button" title="Закрыть (Esc)">✕</button>
+</div>
+<div id="gotobar" class="floatbar" hidden>
+  <label for="gotoin">Строка</label>
+  <input id="gotoin" type="number" min="1" placeholder="№">
+  <span id="gotomax"></span>
+  <button id="gotogo" class="fb" type="button" title="Перейти (Enter)">↵</button>
+  <button id="gotoclose" class="fb" type="button" title="Закрыть (Esc)">✕</button>
+</div>
+<div id="ctxmenu" hidden></div>
+<div id="toast" hidden></div>
+<div id="dropov" hidden><div>Отпустите файл, чтобы открыть</div></div>
 <script nonce="{{NONCE}}">
 (() => {
   const view = document.getElementById('view');
   const ed = document.getElementById('ed');
-  const name = document.body.dataset.name;
-  const ro = document.body.dataset.ro === '1';
-  const kind = document.body.dataset.kind;   // 'md' или 'sql'
-  const post = (s) => window.ipc.postMessage(s);
+  let name = document.body.dataset.name;
+  let ro = document.body.dataset.ro === '1';
+  let kind = document.body.dataset.kind;   // 'md' или 'sql'
+  const post = (s) => window.ipc && window.ipc.postMessage(s);
 
   // ==== SQL: begin — подсветка T-SQL и разметка опасных мест (проверка: node tools/sql_test.mjs) ====
   const wordSet = (s) => new Set(s.split(' '));
@@ -272,15 +475,35 @@ body.editing { overflow: hidden; }
   const SQL_DML = wordSet('select insert update delete merge');
   const SQL_BODY = wordSet('procedure proc function trigger view');    // у них после AS идёт тело — его разбираем отдельно
   const SQL_RISKY = wordSet('sp_rename sp_configure sp_msforeachtable sp_msforeachdb sp_addrolemember sp_droprolemember sp_addsrvrolemember sp_dropsrvrolemember sp_adduser sp_dropuser sp_addlogin sp_droplogin sp_changedbowner sp_attach_db sp_detach_db');
-  const SQL_RANK = { red: 4, orange: 3, yellow: 2, weak: 1, '': 0 };
+  const SQL_RANK = { red: 5, orange: 4, yellow: 3, info: 2, weak: 1, '': 0 };
 
-  // Токены -> опасные операторы [{level: red|orange|yellow|weak, verb, label, s, e (весь оператор), ts, te (главное слово)}]
+  // Токены -> опасные операторы [{level: red|orange|yellow|info|weak, verb, label, s, e (весь оператор), ts, te (главное слово)}]
   function sqlAnalyze(toks) {
+    // Пометим GO на отдельной строке как разделитель пакетов T-SQL (сбрасывает глубину скобок).
+    const goSep = new Set(), goCount = new Set();
+    let lineStart = true;
+    for (let k = 0; k < toks.length; k++) {
+      const x = toks[k];
+      if (x.t === 'ws' || x.t === 'cm') { if (x.v.includes('\n')) lineStart = true; continue; }
+      if (lineStart && x.t === 'word' && x.w === 'go') {
+        let ok = true, seenNum = false;
+        for (let j = k + 1; j < toks.length; j++) {
+          const y = toks[j];
+          if (y.t === 'ws' || y.t === 'cm') { if (y.v.includes('\n')) break; continue; }
+          if (!seenNum && y.t === 'num') { seenNum = true; continue; }
+          ok = false; break;
+        }
+        if (ok) { goSep.add(x); if (seenNum) goCount.add(x); }
+      }
+      lineStart = false;
+    }
+
     const S = toks.filter((x) => x.t !== 'ws' && x.t !== 'cm');
     const N = S.length;
     const key = (k) => (k >= 0 && k < N && (S[k].t === 'word' || S[k].t === 'sym') ? S[k].w : '');
-    const depth = new Array(N);    // глубина скобок; у самих скобок — внешняя
+    const depth = new Array(N);    // глубина скобок; у самих скобок — внешняя; GO сбрасывает незакрытые скобки
     for (let k = 0, d = 0; k < N; k++) {
+      if (goSep.has(S[k])) d = 0;
       if (key(k) === ')') d = Math.max(0, d - 1);
       depth[k] = d;
       if (key(k) === '(') d++;
@@ -331,9 +554,10 @@ body.editing { overflow: hidden; }
     };
     for (let k = 0; k < N; k++) {
       const w = key(k), top = depth[k] === 0;
+      if (goSep.has(S[k])) { close(); if (goCount.has(S[k])) k++; continue; }
       if (top && w === ';') { if (cur) { cur.end = k; close(); } continue; }
       if (top && S[k].t === 'word' && key(k - 1) !== '.') {
-        if (w === 'go') { close(); continue; }
+        if (w === 'go' && !['select', 'from', ','].includes(key(k - 1))) { close(); continue; }
         if (w === 'case') caseD++;
         else if (w === 'end' && caseD > 0) { caseD--; if (cur) cur.end = k; continue; }
         if (cur && cur.header && w === 'as' && !['exec', 'execute'].includes(key(k - 1))) { cur.end = k; close(); continue; }
@@ -375,10 +599,11 @@ body.editing { overflow: hidden; }
       for (let k = st.start; k <= st.end; k++) if (depth[k] === base) topIdx.push(k);
       const at = (w) => topIdx.find((k) => key(k) === w);
       const has = (w) => at(w) !== undefined;
-      // псевдоним цели: UPDATE t … FROM dbo.Real t
+      // псевдоним цели: UPDATE t … FROM dbo.Real t; DELETE FROM t FROM dbo.Real t
       const resolve = (nm) => {
         if (!nm || nm.temp || nm.text.includes('.')) return nm;
         for (const k of topIdx) {
+          if (k <= nm.end) continue;
           if (key(k) !== 'from' && key(k) !== 'join') continue;
           const n2 = nameAt(k + 1);
           if (!n2) continue;
@@ -465,6 +690,21 @@ body.editing { overflow: hidden; }
       } else if ((v === 'enable' || v === 'disable') && key(k0 + 1) === 'trigger') {
         const n = nameAt(k0 + 2);
         mk('yellow', v.toUpperCase() + ' TRIGGER', n && n.text);
+      } else if (v === 'use') {
+        const n = nameAt(k0 + 1);
+        if (n) mk('info', 'USE', n.text, 'смена БД');
+      } else if (v === 'begin') {
+        let j = k0 + 1;
+        if (key(j) === 'distributed') j++;
+        if (key(j) === 'tran' || key(j) === 'transaction') {
+          const n = j + 1 <= st.end && S[j + 1].t !== 'sym' && key(j + 1) !== 'with' ? nameAt(j + 1) : null;
+          mk('info', 'BEGIN TRAN', n && n.text, 'транзакция');
+        }
+      } else if (v === 'commit' || v === 'rollback') {
+        let j = k0 + 1;
+        if (key(j) === 'tran' || key(j) === 'transaction' || key(j) === 'work') j++;
+        const n = j <= st.end && S[j].t !== 'sym' && key(j) !== 'with' ? nameAt(j) : null;
+        mk('info', v.toUpperCase(), n && n.text, v === 'commit' ? 'фиксация' : 'откат');
       }
     }
     return blocks;
@@ -522,20 +762,89 @@ body.editing { overflow: hidden; }
     const s = scroller();
     s.scrollTop = r * Math.max(0, s.scrollHeight - s.clientHeight);
   };
+
+  // --- Уведомления (toast)
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(text, ok = false) {
+    toastEl.textContent = text;
+    toastEl.className = ok ? 'ok' : '';
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1900);
+  }
+
+  // --- Элементы шапки и панелей
+  const dzGrp = document.getElementById('dzgrp');
+  const dzBtn = document.getElementById('danger');
+  const dzSum = document.getElementById('dzsum');
+  const dzNav = document.getElementById('dznav');
+  const dzPrev = document.getElementById('dzprev');
+  const dzPos = document.getElementById('dzpos');
+  const dzNext = document.getElementById('dznext');
+  const dzPop = document.getElementById('dzpop');
+  const dzFlt = document.getElementById('dzflt');
+  const dzList = document.getElementById('dzlist');
+  const marks = document.getElementById('marks');
+  const tocBtn = document.getElementById('tocbtn');
+  const tocPop = document.getElementById('tocpop');
+  const tocList = document.getElementById('toclist');
+  const edGrp = document.getElementById('edgrp');
+  const saveBtn = document.getElementById('savebtn');
+  const doneBtn = document.getElementById('donebtn');
+  const editBtn = document.getElementById('editbtn');
+  const roBadge = document.getElementById('robadge');
+  const findBtn = document.getElementById('findbtn');
+  const openBtn = document.getElementById('openbtn');
+  const reloadBtn = document.getElementById('reloadbtn');
+  const findBar = document.getElementById('findbar');
+  const findIn = document.getElementById('findin');
+  const findCnt = document.getElementById('findcnt');
+  const findCaseBtn = document.getElementById('findcase');
+  const findPrev = document.getElementById('findprev');
+  const findNext = document.getElementById('findnext');
+  const findClose = document.getElementById('findclose');
+  const gotoBar = document.getElementById('gotobar');
+  const gotoIn = document.getElementById('gotoin');
+  const gotoMax = document.getElementById('gotomax');
+  const gotoGo = document.getElementById('gotogo');
+  const gotoClose = document.getElementById('gotoclose');
+  const ctxMenu = document.getElementById('ctxmenu');
+  const dropOv = document.getElementById('dropov');
+
   const updateTitle = () => {
-    document.title = (ed.value !== saved ? '● ' : '') + name + ' — mdLister';
+    const dirty = !ro && ed.value !== saved;
+    document.title = (dirty ? '● ' : '') + name + ' — mdLister';
+    saveBtn.textContent = dirty ? 'Сохранить ●' : 'Сохранить';
   };
 
-  const hint = document.getElementById('hint');
-  function updateHint() {
-    hint.classList.toggle('edit', editing);
-    if (ro) hint.innerHTML = 'Только чтение (кодировка Windows-1251)';
-    else if (editing) hint.innerHTML = '<span class="mode">✎ Правка</span> · <b>Ctrl+S</b> сохранить · <b>Esc</b> просмотр';
-    else hint.innerHTML = 'Для правки нажмите <b>Ctrl+E</b>';
+  function closePopovers() {
+    dzPop.hidden = true;
+    tocPop.hidden = true;
+    ctxMenu.hidden = true;
+    tocBtn.classList.remove('active');
+  }
+
+  function updateControls() {
+    const hasSql = !!view.querySelector('code.sqlc');
+    edGrp.hidden = !editing;
+    editBtn.hidden = editing || ro;
+    roBadge.hidden = !ro;
+    dzBtn.hidden = editing || !hasSql;
+    dzGrp.hidden = editing || !hasSql || !dz;
+    tocBtn.hidden = editing || kind !== 'md' || tocHeads.length < 2;
   }
 
   function enterEdit() {
-    if (ro) return;
+    if (ro) {
+      roBadge.classList.remove('warn');
+      void roBadge.offsetWidth;
+      roBadge.classList.add('warn');
+      showToast('Файл открыт только для чтения (Windows-1251)');
+      return;
+    }
+    closePopovers();
+    clearFindMarks();
     const r = getRatio();
     editing = true;
     document.body.classList.add('editing');
@@ -543,17 +852,19 @@ body.editing { overflow: hidden; }
     ed.hidden = false;
     ed.focus();
     setRatio(r);
-    updateHint();
+    updateControls();
     placeMarks();
+    if (!findBar.hidden) runFind();
   }
 
   function leaveEdit() {
+    closePopovers();
     const r = getRatio();
     editing = false;
     document.body.classList.remove('editing');
     ed.hidden = true;
     view.hidden = false;
-    updateHint();
+    updateControls();
     if (ed.value !== rendered) {
       pendingRatio = r;
       rendered = ed.value;
@@ -563,11 +874,19 @@ body.editing { overflow: hidden; }
     } else {
       setRatio(r);
       placeMarks();
+      if (!findBar.hidden) runFind();
     }
   }
 
   function save() {
-    if (ro || pendingSave !== null) return;
+    if (ro) {
+      roBadge.classList.remove('warn');
+      void roBadge.offsetWidth;
+      roBadge.classList.add('warn');
+      showToast('Только чтение (Windows-1251)');
+      return;
+    }
+    if (pendingSave !== null) return;
     pendingSave = ed.value;
     post('save\n' + ed.value);
   }
@@ -599,9 +918,18 @@ body.editing { overflow: hidden; }
       code.appendChild(d);
     }
   }
-  // ```sql и файл .sql: подсветка и опасные операторы
+
+  // --- SQL: подсветка, режим опасности и навигатор с фильтром
   let dz = kind === 'sql';     // режим опасности: для .sql включён сразу, для Markdown — по Ctrl+D
   let dzBlocks = [];
+  let dzFilter = 'all';        // 'all' | 'red' | 'orange' | 'yellow' | 'info' | 'weak'
+  let dzCur = -1;
+  const VERB_ORDER = ['red', 'orange', 'yellow'];
+  const LVL_ORDER = ['red', 'orange', 'yellow', 'info', 'weak'];
+  const LVL_LABEL = {
+    red: 'Разрушение', orange: 'Изменение', yellow: 'Схема / права', info: 'БД / транз.', weak: 'Временные',
+  };
+
   function sqlify(code) {
     if (!code.dataset.sql) {
       code.dataset.sql = '1';
@@ -613,29 +941,109 @@ body.editing { overflow: hidden; }
     }
     dzBlocks.push(...code._dz);
   }
-  const dzBtn = document.getElementById('danger');
-  const dzSum = document.getElementById('dzsum');
-  const marks = document.getElementById('marks');
-  const VERB_ORDER = ['red', 'orange', 'yellow'];
+
+  function navBlocks() {
+    if (dzFilter !== 'all') return dzBlocks.filter((b) => b.level === dzFilter);
+    const hot = dzBlocks.filter((b) => b.level === 'red' || b.level === 'orange' || b.level === 'yellow');
+    if (hot.length) return hot;
+    const info = dzBlocks.filter((b) => b.level === 'info');
+    return info.length ? info : dzBlocks;
+  }
+
+  function updateDzNav() {
+    const list = navBlocks();
+    dzNav.hidden = list.length === 0;
+    if (!list.length) return;
+    if (dzCur >= list.length) dzCur = -1;
+    dzPos.textContent = `${dzCur >= 0 ? dzCur + 1 : '—'}/${list.length}`;
+  }
+
   function updateDanger() {
     document.body.classList.toggle('dmode', dz);
-    const hasSql = !!view.querySelector('code.sqlc');
-    dzBtn.hidden = !hasSql;
-    dzSum.hidden = !hasSql || !dz;
     dzBtn.textContent = dz ? 'Обычная подсветка' : '⚠ Режим опасности';
     dzBtn.title = (dz ? 'Показать SQL как в SSMS' : 'Приглушить код и выделить то, что меняет базу') + ' (Ctrl+D)';
-    const hot = dzBlocks.filter((b) => b.level !== 'weak');
+    const hot = dzBlocks.filter((b) => b.level === 'red' || b.level === 'orange' || b.level === 'yellow');
+    const info = dzBlocks.filter((b) => b.level === 'info');
+    const weak = dzBlocks.filter((b) => b.level === 'weak');
     const counts = new Map();
     for (const lvl of VERB_ORDER) for (const b of hot) if (b.level === lvl) counts.set(b.verb, (counts.get(b.verb) || 0) + 1);
-    const weak = dzBlocks.length - hot.length;
     const parts = [...counts].map(([v, n]) => `${n} ${v}`);
-    if (weak) parts.push(`${weak} во временных`);
-    const top = VERB_ORDER.find((l) => hot.some((b) => b.level === l)) || '';
+    const useN = info.filter((b) => b.verb === 'USE').length;
+    const tranN = info.length - useN;
+    if (useN) parts.push(`${useN} USE`);
+    if (tranN) parts.push(`${tranN} TRAN`);
+    if (weak.length) parts.push(`${weak.length} во временных`);
+    const top = VERB_ORDER.find((l) => hot.some((b) => b.level === l)) || (info.length ? 'info' : '');
     dzSum.className = top;
-    dzSum.textContent = (hot.length ? '⚠ ' : '✓ Опасного нет') + (hot.length ? parts.join(' · ') : weak ? ' · ' + parts.join(' · ') : '');
-    dzSum.title = dzSum.textContent + '\n' + (hot.length ? 'F8 — к следующему опасному месту, Shift+F8 — к предыдущему' : 'Изменений постоянных таблиц, схемы и прав не найдено');
+    const arrow = dzBlocks.length ? ' ▾' : '';
+    dzSum.textContent = (hot.length ? '⚠ ' + parts.join(' · ') : '✓ Опасного нет' + (parts.length ? ' · ' + parts.join(' · ') : '')) + arrow;
+    dzSum.title = dzSum.textContent.replace(/ ▾$/, '') + '\nНажмите, чтобы открыть список · F8 / Shift+F8 — переход';
+    updateControls();
+    updateDzNav();
     placeMarks();
   }
+
+  function renderDzPop() {
+    dzFlt.textContent = '';
+    const mkChip = (id, label, dot) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fchip' + (dzFilter === id ? ' on' : '');
+      if (dot) {
+        const d = document.createElement('span');
+        d.className = 'dot dot-' + dot;
+        btn.appendChild(d);
+      }
+      btn.append(label);
+      btn.addEventListener('click', () => {
+        dzFilter = id;
+        dzCur = -1;
+        updateDzNav();
+        renderDzPop();
+      });
+      dzFlt.appendChild(btn);
+    };
+    mkChip('all', `Все (${dzBlocks.length})`);
+    for (const lvl of LVL_ORDER) {
+      const n = dzBlocks.filter((b) => b.level === lvl).length;
+      if (n) mkChip(lvl, `${LVL_LABEL[lvl]} (${n})`, lvl);
+    }
+
+    dzList.textContent = '';
+    const items = dzFilter === 'all' ? dzBlocks : dzBlocks.filter((b) => b.level === dzFilter);
+    const nav = navBlocks();
+    const curBlock = dzCur >= 0 ? nav[dzCur] : null;
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'dzempty';
+      empty.textContent = 'Нет совпадений в этой категории';
+      dzList.appendChild(empty);
+      return;
+    }
+    for (const b of items) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'dzitem' + (b === curBlock ? ' active' : '');
+      const dot = document.createElement('span');
+      dot.className = 'dot dot-' + b.level;
+      const ln = document.createElement('span');
+      ln.className = 'dzln';
+      ln.textContent = 'стр. ' + (b.line + 1);
+      const txt = document.createElement('span');
+      txt.className = 'dztxt';
+      txt.textContent = b.label;
+      row.append(dot, ln, txt);
+      row.addEventListener('click', () => {
+        const ni = nav.indexOf(b);
+        if (ni >= 0) dzCur = ni;
+        updateDzNav();
+        dzPop.hidden = true;
+        goBlock(b);
+      });
+      dzList.appendChild(row);
+    }
+  }
+
   // метки опасных мест у полосы прокрутки
   function placeMarks() {
     marks.textContent = '';
@@ -643,53 +1051,367 @@ body.editing { overflow: hidden; }
     marks.hidden = false;
     marks.style.right = Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px';
     const H = document.scrollingElement.scrollHeight;
+    if (!H) return;
     for (const b of dzBlocks) {
+      if (!b.el || !b.elEnd) continue;
       const t = b.el.getBoundingClientRect().top + window.scrollY;
       const bt = b.elEnd.getBoundingClientRect().bottom + window.scrollY;
       const m = document.createElement('i');
       m.className = 'mk mk-' + b.level;
       m.style.top = (t / H * 100) + '%';
       m.style.height = ((bt - t) / H * 100) + '%';
-      m.title = b.label;
+      m.title = `стр. ${b.line + 1} · ${b.label}`;
       m.addEventListener('click', () => goBlock(b));
       marks.appendChild(m);
     }
   }
-  function goBlock(b) {
-    b.el.scrollIntoView({ block: 'center' });
-    const L = b.code.children;
-    for (let i = b.line; i <= b.lastLine; i++) {
+
+  function flashLines(code, from, to) {
+    const L = code.children;
+    for (let i = from; i <= to && i < L.length; i++) {
       L[i].classList.remove('flash');
       void L[i].offsetWidth;   // перезапуск анимации
       L[i].classList.add('flash');
     }
   }
+
+  function goBlock(b) {
+    if (!b || !b.el) return;
+    b.el.scrollIntoView({ block: 'center' });
+    flashLines(b.code, b.line, b.lastLine);
+  }
+
   function nextBlock(dir) {
-    const list = dzBlocks.filter((b) => b.level !== 'weak');
-    if (!list.length || editing) return;
+    if (editing) return;
     if (!dz) { dz = true; updateDanger(); }
-    const mid = window.innerHeight / 2;
-    const tops = list.map((b) => b.el.getBoundingClientRect().top - mid);
-    let i = dir > 0 ? tops.findIndex((t) => t > 5) : tops.findLastIndex((t) => t < -5);
-    if (i < 0) i = dir > 0 ? 0 : list.length - 1;   // по кругу
+    const list = navBlocks();
+    if (!list.length) { showToast('Опасных мест не найдено'); return; }
+    let i;
+    if (dzCur >= 0 && dzCur < list.length) {
+      i = (dzCur + dir + list.length) % list.length;
+    } else {
+      const mid = window.innerHeight / 2;
+      const tops = list.map((b) => b.el.getBoundingClientRect().top - mid);
+      i = dir > 0 ? tops.findIndex((t) => t > 5) : tops.findLastIndex((t) => t < -5);
+      if (i < 0) i = dir > 0 ? 0 : list.length - 1;
+    }
+    dzCur = i;
+    updateDzNav();
     goBlock(list[i]);
   }
+
   function toggleDanger() {
-    if (editing) return;
+    if (editing || !view.querySelector('code.sqlc')) return;
     dz = !dz;
+    if (!dz) dzPop.hidden = true;
     updateDanger();
   }
-  dzBtn.addEventListener('mousedown', (e) => e.preventDefault());
-  dzBtn.addEventListener('click', toggleDanger);
-  dzSum.addEventListener('mousedown', (e) => e.preventDefault());
-  dzSum.addEventListener('click', () => nextBlock(1));
-  window.addEventListener('resize', placeMarks);
 
+  // --- Оглавление (TOC) для Markdown
+  let tocHeads = [];
+  function buildToc() {
+    tocHeads = kind === 'md' ? [...view.querySelectorAll('h1, h2, h3, h4')] : [];
+    updateControls();
+  }
+  function renderToc() {
+    tocList.textContent = '';
+    const barH = 56;
+    let activeIdx = 0;
+    for (let i = 0; i < tocHeads.length; i++) {
+      if (tocHeads[i].getBoundingClientRect().top <= barH + 16) activeIdx = i;
+    }
+    let activeBtn = null;
+    tocHeads.forEach((h, i) => {
+      const lvl = Number(h.tagName[1]);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tocitem toc-${lvl}` + (i === activeIdx ? ' active' : '');
+      btn.textContent = h.textContent.trim();
+      btn.title = btn.textContent;
+      btn.addEventListener('click', () => {
+        tocPop.hidden = true;
+        tocBtn.classList.remove('active');
+        h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      tocList.appendChild(btn);
+      if (i === activeIdx) activeBtn = btn;
+    });
+    if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+  }
+
+  // --- Поиск по документу (Ctrl+F)
+  let findCase = false;
+  let findHits = [];
+  let findIdx = -1;
+
+  function clearFindMarks() {
+    const ms = view.querySelectorAll('mark.fhit');
+    if (!ms.length) return;
+    const parents = new Set();
+    for (const m of ms) {
+      const p = m.parentNode;
+      if (!p) continue;
+      p.replaceChild(document.createTextNode(m.textContent), m);
+      parents.add(p);
+    }
+    for (const p of parents) p.normalize();
+  }
+
+  function scrollEdToOffset(pos) {
+    const line = ed.value.slice(0, pos).split('\n').length - 1;
+    const lh = 24;
+    ed.scrollTop = Math.max(0, line * lh - ed.clientHeight / 2 + lh);
+  }
+
+  function gotoFindHit(i, focusEd = false) {
+    if (!findHits.length) {
+      findIdx = -1;
+      findCnt.textContent = findIn.value ? '0' : '';
+      findCnt.classList.toggle('miss', !!findIn.value);
+      return;
+    }
+    findIdx = (i + findHits.length) % findHits.length;
+    findCnt.textContent = `${findIdx + 1}/${findHits.length}`;
+    findCnt.classList.remove('miss');
+    if (editing) {
+      const [s, e] = findHits[findIdx];
+      if (focusEd) ed.focus();
+      ed.setSelectionRange(s, e);
+      scrollEdToOffset(s);
+    } else {
+      for (const h of findHits) h.classList.remove('cur');
+      const cur = findHits[findIdx];
+      cur.classList.add('cur');
+      cur.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function runFind() {
+    clearFindMarks();
+    findHits = [];
+    findIdx = -1;
+    const q = findIn.value;
+    if (!q) {
+      findCnt.textContent = '';
+      findCnt.classList.remove('miss');
+      return;
+    }
+    const needle = findCase ? q : q.toLowerCase();
+    if (editing) {
+      const hay = findCase ? ed.value : ed.value.toLowerCase();
+      let pos = 0;
+      while (pos <= hay.length) {
+        const at = hay.indexOf(needle, pos);
+        if (at < 0) break;
+        findHits.push([at, at + needle.length]);
+        pos = at + needle.length;
+        if (findHits.length >= 5000) break;
+      }
+      gotoFindHit(0, false);
+    } else {
+      const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (!n.nodeValue) continue;
+        const p = n.parentElement;
+        if (p && p.closest('.cb')) continue;
+        nodes.push(n);
+      }
+      for (const node of nodes) {
+        const val = node.nodeValue;
+        const hay = findCase ? val : val.toLowerCase();
+        if (!hay.includes(needle)) continue;
+        const frag = document.createDocumentFragment();
+        let pos = 0;
+        while (pos < val.length) {
+          const at = hay.indexOf(needle, pos);
+          if (at < 0) { frag.append(val.slice(pos)); break; }
+          if (at > pos) frag.append(val.slice(pos, at));
+          const mk = document.createElement('mark');
+          mk.className = 'fhit';
+          mk.textContent = val.slice(at, at + needle.length);
+          frag.appendChild(mk);
+          findHits.push(mk);
+          pos = at + needle.length;
+          if (findHits.length >= 5000) { frag.append(val.slice(pos)); break; }
+        }
+        node.parentNode.replaceChild(frag, node);
+        if (findHits.length >= 5000) break;
+      }
+      gotoFindHit(0);
+    }
+  }
+
+  function openFind() {
+    closePopovers();
+    gotoBar.hidden = true;
+    const sel = editing
+      ? ed.value.slice(ed.selectionStart, ed.selectionEnd)
+      : window.getSelection().toString();
+    if (sel && !sel.includes('\n') && sel.length <= 80) findIn.value = sel;
+    findBar.hidden = false;
+    findIn.focus();
+    findIn.select();
+    if (findIn.value) runFind();
+  }
+
+  function closeFind() {
+    findBar.hidden = true;
+    clearFindMarks();
+    findHits = [];
+    findIdx = -1;
+    findCnt.textContent = '';
+    if (editing) ed.focus();
+  }
+
+  // --- Переход к строке (Ctrl+G)
+  function totalLines() {
+    if (!editing && kind === 'sql') {
+      const n = view.querySelectorAll('pre.sqlfile code.sqlc > .ln').length;
+      if (n) return n;
+    }
+    return ed.value.split('\n').length;
+  }
+
+  function openGoto() {
+    closePopovers();
+    if (!findBar.hidden) closeFind();
+    const max = totalLines();
+    gotoIn.max = String(max);
+    gotoMax.textContent = `/ ${max}`;
+    gotoBar.hidden = false;
+    gotoIn.focus();
+    gotoIn.select();
+  }
+
+  function closeGoto() {
+    gotoBar.hidden = true;
+    if (editing) ed.focus();
+  }
+
+  function doGoto() {
+    const raw = parseInt(gotoIn.value, 10);
+    if (isNaN(raw) || raw < 1) return;
+    const max = totalLines();
+    const n = Math.min(raw, max);
+    gotoBar.hidden = true;
+    if (!editing && kind === 'sql') {
+      const code = view.querySelector('pre.sqlfile code.sqlc');
+      const el = code && code.children[n - 1];
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        flashLines(code, n - 1, n - 1);
+      }
+      return;
+    }
+    if (!editing) {
+      if (ro) { showToast('Переход к строке доступен в SQL и при правке'); return; }
+      enterEdit();
+    }
+    const lines = ed.value.split('\n');
+    let start = 0;
+    for (let i = 0; i < n - 1 && i < lines.length; i++) start += lines[i].length + 1;
+    const end = start + (lines[n - 1] || '').length;
+    ed.focus();
+    ed.setSelectionRange(start, end);
+    scrollEdToOffset(start);
+  }
+
+  // --- Редактор: Tab / Shift+Tab с сохранением Ctrl+Z (Undo)
+  function replaceSelectionUndo(text) {
+    ed.focus();
+    if (!document.execCommand('insertText', false, text)) {
+      ed.setRangeText(text, ed.selectionStart, ed.selectionEnd, 'end');
+    }
+    updateTitle();
+  }
+
+  function handleTab(outdent) {
+    const s = ed.selectionStart, e = ed.selectionEnd, val = ed.value;
+    if (!outdent && (s === e || !val.slice(s, e).includes('\n'))) {
+      replaceSelectionUndo('  ');
+      return;
+    }
+    const ls = val.lastIndexOf('\n', s - 1) + 1;
+    let le = val.indexOf('\n', e);
+    if (le < 0) le = val.length;
+    const block = val.slice(ls, le);
+    const lines = block.split('\n');
+    let changed = false;
+    const next = lines.map((line) => {
+      if (!outdent) { changed = true; return '  ' + line; }
+      if (line.startsWith('  ')) { changed = true; return line.slice(2); }
+      if (line.startsWith('\t') || line.startsWith(' ')) { changed = true; return line.slice(1); }
+      return line;
+    }).join('\n');
+    if (!changed) return;
+    ed.setSelectionRange(ls, le);
+    replaceSelectionUndo(next);
+    if (s === e) {
+      const delta = next.length - block.length;
+      const p = Math.max(ls, s + delta);
+      ed.setSelectionRange(p, p);
+    } else {
+      ed.setSelectionRange(ls, ls + next.length);
+    }
+  }
+
+  // --- Контекстное меню в режиме просмотра
+  function showCtxMenu(x, y) {
+    closePopovers();
+    const sel = window.getSelection().toString();
+    ctxMenu.textContent = '';
+    const addItem = (label, shortcut, onClick, disabled = false) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ctxitem';
+      btn.disabled = disabled;
+      btn.append(label);
+      if (shortcut) {
+        const k = document.createElement('kbd');
+        k.textContent = shortcut;
+        btn.appendChild(k);
+      }
+      btn.addEventListener('click', () => { ctxMenu.hidden = true; onClick(); });
+      ctxMenu.appendChild(btn);
+    };
+    const addSep = () => {
+      const d = document.createElement('div');
+      d.className = 'ctxsep';
+      ctxMenu.appendChild(d);
+    };
+    addItem('Копировать', 'Ctrl+C', async () => {
+      if (await copyText(sel)) showToast('Скопировано ✓', true);
+    }, !sel);
+    addItem('Копировать всё', '', async () => {
+      if (await copyText(rendered)) showToast('Весь текст скопирован ✓', true);
+    });
+    addSep();
+    if (!ro) addItem('Правка', 'Ctrl+E', enterEdit);
+    addItem('Поиск…', 'Ctrl+F', openFind);
+    if (kind === 'sql' || !ro) addItem('Перейти к строке…', 'Ctrl+G', openGoto);
+    addSep();
+    addItem('Открыть файл…', 'Ctrl+O', () => post('open_file\n' + ed.value));
+    addItem('Обновить с диска', 'F5', () => post('reload\n' + ed.value));
+
+    ctxMenu.hidden = false;
+    const r = ctxMenu.getBoundingClientRect();
+    const lx = Math.min(x, window.innerWidth - r.width - 8);
+    const ly = Math.min(y, window.innerHeight - r.height - 8);
+    ctxMenu.style.left = Math.max(8, lx) + 'px';
+    ctxMenu.style.top = Math.max(8, ly) + 'px';
+  }
+
+  // --- Декорирование документа
   function decorate() {
     dzBlocks = [];
+    dzCur = -1;
     view.querySelectorAll('pre > code').forEach((c) => {
       if (/\blanguage-(sql|tsql|t-sql|mssql)\b/i.test(c.className)) sqlify(c);
     });
+    if (dzFilter !== 'all' && !dzBlocks.some((b) => b.level === dzFilter)) dzFilter = 'all';
+    buildToc();
     updateDanger();
     view.querySelectorAll('pre > code.language-diff').forEach(diffify);
     view.querySelectorAll('pre').forEach((pre) => {
@@ -715,24 +1437,131 @@ body.editing { overflow: hidden; }
     });
   }
 
-  // Вызывается из Rust
+  // --- Обработчики кнопок шапки и панелей
+  for (const el of [dzBtn, dzSum, dzPrev, dzNext, tocBtn, editBtn, saveBtn, doneBtn, findBtn, openBtn, reloadBtn]) {
+    el.addEventListener('mousedown', (e) => e.preventDefault());
+  }
+  dzBtn.addEventListener('click', toggleDanger);
+  dzSum.addEventListener('click', () => {
+    if (!dzBlocks.length) { showToast('Опасных операций не найдено'); return; }
+    const open = dzPop.hidden;
+    closePopovers();
+    if (open) { renderDzPop(); dzPop.hidden = false; }
+  });
+  dzPrev.addEventListener('click', () => nextBlock(-1));
+  dzNext.addEventListener('click', () => nextBlock(1));
+  tocBtn.addEventListener('click', () => {
+    const open = tocPop.hidden;
+    closePopovers();
+    if (open) { renderToc(); tocPop.hidden = false; tocBtn.classList.add('active'); }
+  });
+  editBtn.addEventListener('click', enterEdit);
+  saveBtn.addEventListener('click', save);
+  doneBtn.addEventListener('click', leaveEdit);
+  findBtn.addEventListener('click', openFind);
+  openBtn.addEventListener('click', () => post('open_file\n' + ed.value));
+  reloadBtn.addEventListener('click', () => post('reload\n' + ed.value));
+
+  findIn.addEventListener('input', runFind);
+  findIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); gotoFindHit(findIdx + (e.shiftKey ? -1 : 1), false); }
+  });
+  findCaseBtn.addEventListener('click', () => {
+    findCase = !findCase;
+    findCaseBtn.classList.toggle('on', findCase);
+    runFind();
+  });
+  findPrev.addEventListener('click', () => gotoFindHit(findIdx - 1, false));
+  findNext.addEventListener('click', () => gotoFindHit(findIdx + 1, false));
+  findClose.addEventListener('click', closeFind);
+
+  gotoIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doGoto(); }
+  });
+  gotoGo.addEventListener('click', doGoto);
+  gotoClose.addEventListener('click', closeGoto);
+
+  document.addEventListener('mousedown', (e) => {
+    if (!dzPop.hidden && !dzPop.contains(e.target) && !dzSum.contains(e.target)) dzPop.hidden = true;
+    if (!tocPop.hidden && !tocPop.contains(e.target) && !tocBtn.contains(e.target)) {
+      tocPop.hidden = true; tocBtn.classList.remove('active');
+    }
+    if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) ctxMenu.hidden = true;
+  });
+
+  window.addEventListener('resize', placeMarks);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => { if (!editing && dz) placeMarks(); }).observe(view);
+  }
+
+  // --- Вызывается из Rust
   window.setView = (html) => {
+    clearFindMarks();
     view.innerHTML = html;
     decorate();
     if (pendingRatio !== null) { setRatio(pendingRatio); pendingRatio = null; }
+    if (!findBar.hidden) runFind();
   };
   window.onSaved = (ok) => {
-    if (ok && pendingSave !== null) saved = pendingSave;
+    if (ok) {
+      saved = pendingSave !== null ? pendingSave : ed.value;
+      showToast('Сохранено ✓', true);
+    }
     pendingSave = null;
     updateTitle();
   };
   window.__quit = () => post('quit\n' + ed.value);
+  window.__checkDrop = () => post('drop_ready\n' + ed.value);
+  window.setDragOver = (on) => { dropOv.hidden = !on; };
+  window.onFileLoaded = (info) => {
+    closePopovers();
+    if (!findBar.hidden) closeFind();
+    gotoBar.hidden = true;
+    const prevRatio = info.reloaded ? getRatio() : 0;
+    name = info.name;
+    ro = !!info.ro;
+    kind = info.kind;
+    document.body.dataset.name = name;
+    document.body.dataset.ro = ro ? '1' : '0';
+    document.body.dataset.kind = kind;
+    if (info.width) document.documentElement.dataset.width = info.width;
+    saved = info.raw;
+    rendered = info.raw;
+    ed.value = info.raw;
+    pendingSave = null;
+
+    if (!info.reloaded || ro) {
+      editing = false;
+      document.body.classList.remove('editing');
+      ed.hidden = true;
+      view.hidden = false;
+    }
+    if (!info.reloaded) {
+      dz = kind === 'sql';
+      dzFilter = 'all';
+    }
+    view.innerHTML = info.body;
+    decorate();
+    updateWidth();
+    updateTitle();
+    if (info.reloaded) {
+      setRatio(prevRatio);
+      showToast('Файл обновлён с диска', true);
+    } else {
+      window.scrollTo(0, 0);
+      ed.scrollTop = 0;
+    }
+  };
 
   ed.addEventListener('input', updateTitle);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (!ctxMenu.hidden) { ctxMenu.hidden = true; return; }
+      if (!dzPop.hidden || !tocPop.hidden) { closePopovers(); return; }
+      if (!findBar.hidden) { closeFind(); return; }
+      if (!gotoBar.hidden) { closeGoto(); return; }
       if (editing) leaveEdit(); else window.__quit();
       return;
     }
@@ -740,22 +1569,24 @@ body.editing { overflow: hidden; }
     if (e.ctrlKey && !e.shiftKey && !e.altKey) {
       if (e.code === 'KeyS') { e.preventDefault(); save(); return; }
       if (e.code === 'KeyE') { e.preventDefault(); editing ? leaveEdit() : enterEdit(); return; }
-      if (e.code === 'KeyR') { e.preventDefault(); return; }
+      if (e.code === 'KeyF') { e.preventDefault(); openFind(); return; }
+      if (e.code === 'KeyG') { e.preventDefault(); openGoto(); return; }
+      if (e.code === 'KeyO') { e.preventDefault(); post('open_file\n' + ed.value); return; }
+      if (e.code === 'KeyR') { e.preventDefault(); post('reload\n' + ed.value); return; }
       if (e.code === 'KeyW') { e.preventDefault(); cycleWidth(); return; }
       if (e.code === 'KeyD') { e.preventDefault(); toggleDanger(); return; }
     }
     if (e.key === 'F8' && !e.ctrlKey && !e.altKey) { e.preventDefault(); nextBlock(e.shiftKey ? -1 : 1); return; }
-    if (e.key === 'F5') { e.preventDefault(); return; }
+    if (e.key === 'F5' && !e.ctrlKey && !e.altKey) { e.preventDefault(); post('reload\n' + ed.value); return; }
     if (e.key === 'Tab' && editing && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
-      ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end');
-      updateTitle();
+      handleTab(e.shiftKey);
     }
   });
 
-  // Двойной клик по тексту в просмотре открывает правку
+  // Двойной клик по пустому полю в просмотре открывает правку, не мешая выделению слов
   view.addEventListener('dblclick', (e) => {
-    if (!e.target.closest('a, button') && !window.getSelection().toString().trim()) enterEdit();
+    if (e.target === view) enterEdit();
   });
 
   view.addEventListener('click', (e) => {
@@ -767,7 +1598,12 @@ body.editing { overflow: hidden; }
     post('open\n' + a.href);
   });
 
-  document.addEventListener('contextmenu', (e) => { if (!editing) e.preventDefault(); });
+  document.addEventListener('contextmenu', (e) => {
+    if (editing) return;
+    if (e.target.closest('#findbar, #gotobar')) return;
+    e.preventDefault();
+    showCtxMenu(e.clientX, e.clientY);
+  });
 
   // Тема: по умолчанию системная, ручной выбор запоминается
   const themeBtn = document.getElementById('theme');
@@ -777,38 +1613,38 @@ body.editing { overflow: hidden; }
     return t ? t === 'dark' : mq.matches;
   };
   function updateTheme() {
-    themeBtn.textContent = isDark() ? '☀ Светлая' : '☾ Тёмная';
-    themeBtn.title = 'Переключить тему';
+    const dark = isDark();
+    themeBtn.textContent = dark ? '☀' : '☾';
+    themeBtn.title = dark ? 'Переключить на светлую тему' : 'Переключить на тёмную тему';
   }
   themeBtn.addEventListener('mousedown', (e) => e.preventDefault()); // не отбирать фокус у текста
   themeBtn.addEventListener('click', () => {
     const t = isDark() ? 'light' : 'dark';
     document.documentElement.dataset.theme = t;
-    if (window.ipc) post('theme\n' + t); // запоминает Rust (реестр), не localStorage
+    post('theme\n' + t); // запоминает Rust (реестр), не localStorage
     updateTheme();
   });
   mq.addEventListener('change', updateTheme);
 
-  // Ширина текста: узко → широко → во всю ширину; выбор запоминает Rust (реестр)
+  // Ширина текста: узко → широко → полная (отдельно для .md и .sql, запоминает Rust)
   const widthBtn = document.getElementById('width');
   const WIDTHS = ['narrow', 'wide', 'full'];
-  const WLABEL = { narrow: '↔ Узко', wide: '↔ Широко', full: '↔ Во всю ширину' };
+  const WLABEL = { narrow: '↔ Узко', wide: '↔ Широко', full: '↔ Полная' };
   const curWidth = () => {
     const w = document.documentElement.dataset.width;
-    return WIDTHS.includes(w) ? w : 'wide';
+    return WIDTHS.includes(w) ? w : (kind === 'sql' ? 'full' : 'wide');
   };
   function updateWidth() {
-    // как у темы: подпись — что будет после нажатия, текущий режим — в подсказке
     const cur = curWidth();
     const next = WIDTHS[(WIDTHS.indexOf(cur) + 1) % WIDTHS.length];
-    widthBtn.textContent = WLABEL[next];
-    widthBtn.title = 'Сейчас: ' + WLABEL[cur].slice(2) + ' (Ctrl+W)';
+    widthBtn.textContent = WLABEL[cur];
+    widthBtn.title = `Ширина: ${WLABEL[cur].slice(2)} → нажмите для «${WLABEL[next].slice(2)}» (Ctrl+W)`;
   }
   function cycleWidth() {
     const r = getRatio();
     const w = WIDTHS[(WIDTHS.indexOf(curWidth()) + 1) % WIDTHS.length];
     document.documentElement.dataset.width = w;
-    if (window.ipc) post('width\n' + w);
+    post('width\n' + w);
     updateWidth();
     setRatio(r); // остаться на том же месте документа
     placeMarks();
@@ -817,10 +1653,10 @@ body.editing { overflow: hidden; }
   widthBtn.addEventListener('click', cycleWidth);
 
   decorate();
-  updateHint();
   updateTheme();
   updateWidth();
   updateTitle();
+  post('ready');
 })();
 </script>
 </body>

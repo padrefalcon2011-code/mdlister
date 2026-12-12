@@ -69,20 +69,24 @@ pub fn set_theme(t: &str) {
     }
 }
 
-pub fn width() -> Option<String> {
+fn width_name(sql: bool) -> &'static str {
+    if sql { "WidthSql" } else { "Width" }
+}
+
+pub fn width(sql: bool) -> Option<String> {
     hkcu()
         .open_subkey_with_flags(r"Software\mdLister", KEY_READ)
-        .and_then(|k| k.get_value::<String, _>("Width"))
+        .and_then(|k| k.get_value::<String, _>(width_name(sql)))
         .ok()
         .filter(|w| is_width(w))
 }
 
-pub fn set_width(w: &str) {
+pub fn set_width(sql: bool, w: &str) {
     if !is_width(w) {
         return;
     }
     if let Ok((k, _)) = hkcu().create_subkey(r"Software\mdLister") {
-        let _ = k.set_value("Width", &w);
+        let _ = k.set_value(width_name(sql), &w);
     }
 }
 
