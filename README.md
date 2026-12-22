@@ -6,7 +6,7 @@
 
 Один маленький exe · без установки · без сети · светлая и тёмная тема
 
-**[⬇ Скачать последнюю версию](https://gitlab.carm.corp/d.detkin/mdlister/-/releases/permalink/latest)** · [все релизы](https://gitlab.carm.corp/d.detkin/mdlister/-/releases)
+**[⬇ Скачать последнюю версию](https://github.com/padrefalcon2011-code/mdlister/releases/latest)** · [релизы на GitHub](https://github.com/padrefalcon2011-code/mdlister/releases) · [релизы в GitLab](https://gitlab.carm.corp/d.detkin/mdlister/-/releases)
 
 </div>
 
@@ -64,7 +64,7 @@
 
 ## 📦 Установка и ассоциация файлов
 
-Скачайте `mdlister.exe` со [страницы релизов](https://gitlab.carm.corp/d.detkin/mdlister/-/releases), положите куда удобно и откройте им `.md` или `.sql` — программа сама предложит стать приложением по умолчанию для этого типа (про `.md` и `.sql` спрашивает отдельно). Регистрация идёт только в `HKCU`, права администратора не нужны.
+Скачайте `mdlister.exe` со [страницы релизов на GitHub](https://github.com/padrefalcon2011-code/mdlister/releases) или [в GitLab](https://gitlab.carm.corp/d.detkin/mdlister/-/releases), положите куда удобно и откройте им `.md` или `.sql` — программа сама предложит стать приложением по умолчанию для этого типа (про `.md` и `.sql` спрашивает отдельно). Регистрация идёт только в `HKCU`, права администратора не нужны. Профиль WebView2 хранится в `%LOCALAPPDATA%\mdLister\WebView2`, рядом с exe ничего не создаётся.
 
 ```powershell
 mdlister.exe --associate    # зарегистрировать и открыть «Приложения по умолчанию»

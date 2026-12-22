@@ -389,7 +389,16 @@ fn main() {
     let drag_proxy = proxy.clone();
     let link_base = shared_base.clone();
 
-    let webview = WebViewBuilder::new()
+    // По умолчанию WebView2 держит профиль (кэш, cookies и т. п.) рядом с exe — в target,
+    // а у пользователя рядом со скачанным mdlister.exe. Выносим профиль в данные пользователя:
+    // оттуда WebView2 может писать, даже если exe лежит в папке только для чтения.
+    let data_dir = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir)
+        .join("mdLister")
+        .join("WebView2");
+    let mut web_context = wry::WebContext::new(Some(data_dir));
+    let webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_background_color(bg)
         .with_devtools(false)
         .with_on_page_load_handler(move |ev, _| {
