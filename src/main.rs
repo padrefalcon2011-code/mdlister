@@ -10,6 +10,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use percent_encoding::percent_decode_str;
@@ -17,9 +18,10 @@ use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult, Messag
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::platform::windows::IconExtWindows;
-use tao::window::{Icon, Theme, WindowBuilder};
-use wry::{DragDropEvent, PageLoadEvent, WebViewBuilder};
+use tao::platform::windows::{IconExtWindows, WindowExtWindows};
+use tao::window::{Icon, Theme, Window, WindowBuilder};
+use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
+use wry::{DragDropEvent, WebViewBuilder};
 use wry::http::{Response, header::CONTENT_TYPE};
 
 const TEMPLATE: &str = include_str!("../assets/index.html");
@@ -284,6 +286,21 @@ fn associate() {
     }
 }
 
+/// DWM скрывает окно на экране, но Windows уже может развернуть его и передать
+/// WebView2 окончательный размер. Обычный set_visible(false) откладывает разворот.
+fn cloak(window: &Window, hidden: bool) -> bool {
+    let value = i32::from(hidden);
+    // SAFETY: HWND принадлежит живому окну, DWMWA_CLOAK принимает указатель на BOOL.
+    unsafe {
+        DwmSetWindowAttribute(
+            window.hwnd() as _,
+            DWMWA_CLOAK as u32,
+            std::ptr::from_ref(&value).cast(),
+            size_of_val(&value) as u32,
+        ) >= 0
+    }
+}
+
 fn main() {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     if let Some(first) = args.first() {
@@ -366,7 +383,7 @@ fn main() {
         .with_title(format!("{} — mdLister", loaded.name))
         .with_inner_size(LogicalSize::new(960.0, 820.0)) // размер при выходе из развёрнутого режима
         .with_maximized(true)
-        .with_visible(false) // показываем после загрузки страницы, без мелькания чёрного/белого фона
+        .with_visible(false)
         .with_theme(pref_theme)
         .with_window_icon(Icon::from_resource(1, None).ok()) // иконка из ресурсов exe (app.rc)
         .build(&event_loop)
@@ -378,6 +395,10 @@ fn main() {
     };
     let bg = if dark { (24, 24, 27, 255) } else { (255, 255, 255, 255) };
     window.set_background_color(Some(bg));
+    let cloaked = cloak(&window, true);
+    if cloaked {
+        window.set_visible(true);
+    }
 
     let index_bytes: Vec<u8> = index.as_bytes().to_vec();
     let proto_base = shared_base.clone();
@@ -385,7 +406,6 @@ fn main() {
     let ipc_proxy = proxy.clone();
     let ipc_drop = pending_drop.clone();
     let title_proxy = proxy.clone();
-    let load_proxy = proxy.clone();
     let drag_proxy = proxy.clone();
     let link_base = shared_base.clone();
 
@@ -401,11 +421,6 @@ fn main() {
     let webview = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_background_color(bg)
         .with_devtools(false)
-        .with_on_page_load_handler(move |ev, _| {
-            if matches!(ev, PageLoadEvent::Finished) {
-                let _ = load_proxy.send_event(Ev::Show);
-            }
-        })
         .with_custom_protocol("md".into(), move |_id, req| {
             let p = req.uri().path();
             if p == "/" || p.is_empty() {
@@ -570,9 +585,21 @@ fn main() {
         }
     };
 
+    // Страховка на случай сбоя скрипта или отсутствия уведомления об отрисовке.
+    let deadline = Instant::now() + Duration::from_secs(5);
     let mut shown = false;
     event_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Wait;
+        if !shown && (matches!(event, Event::UserEvent(Ev::Show)) || Instant::now() >= deadline) {
+            shown = true;
+            if cloaked {
+                cloak(&window, false);
+            } else {
+                window.set_visible(true);
+            }
+            window.set_focus();
+            let _ = webview.focus();
+        }
+        *control_flow = if shown { ControlFlow::Wait } else { ControlFlow::WaitUntil(deadline) };
         match event {
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 // Текст знает страница: она ответит командой quit с актуальным содержимым.
@@ -582,14 +609,6 @@ fn main() {
                 let _ = webview.evaluate_script(&js);
             }
             Event::UserEvent(Ev::Title(t)) => window.set_title(&t),
-            Event::UserEvent(Ev::Show) => {
-                if !shown {
-                    shown = true;
-                    window.set_visible(true);
-                    window.set_focus();
-                    let _ = webview.focus();
-                }
-            }
             Event::UserEvent(Ev::Theme(is_dark)) => {
                 let c = if is_dark { (24, 24, 27, 255) } else { (255, 255, 255, 255) };
                 window.set_theme(Some(if is_dark { Theme::Dark } else { Theme::Light }));

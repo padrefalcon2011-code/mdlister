@@ -1656,7 +1656,14 @@ body.editing { overflow: hidden; }
   updateTheme();
   updateWidth();
   updateTitle();
-  post('ready');
+  // Загрузка HTML может закончиться раньше первого кадра с содержимым.
+  const paint = new PerformanceObserver(list => {
+    if (list.getEntriesByName('first-contentful-paint').length) {
+      paint.disconnect();
+      post('ready');
+    }
+  });
+  paint.observe({ type: 'paint', buffered: true });
 })();
 </script>
 </body>

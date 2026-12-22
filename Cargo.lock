@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "mdlister"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "comrak",
  "embed-resource",
@@ -1241,6 +1241,7 @@ dependencies = [
  "rfd",
  "serde_json",
  "tao",
+ "windows-sys 0.61.2",
  "winreg",
  "wry",
 ]
